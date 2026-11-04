@@ -1,0 +1,67 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from hyperapp.boot.boot import boot_services, load_projects_resources, parse_path
+
+
+TEST_DIR = Path(__file__).parent.resolve()
+
+
+@pytest.fixture
+def worker():
+    svc = boot_services()
+    resources = load_projects_resources(
+        svc.pyobj_creg, svc.mosaic, svc.source_path, svc.builtin_name_to_type,
+        svc.builtin_name_to_service, svc.resource_type_producer, TEST_DIR / 'projects.yaml')
+
+    def piece(path):
+        return resources[parse_path(path)]
+
+    def pyobj(path):
+        return svc.pyobj_creg.animate(piece(path))
+
+    service_creg = pyobj('base:system/system:system.module').setup_system([
+        piece('base:config:config'),
+        piece('rc:job/worker_config:config'),
+        piece('rc_test:worker_config:config'),
+        ])
+    return SimpleNamespace(
+        svc=svc, piece=piece, pyobj=pyobj, service_creg=service_creg,
+        imports=pyobj('rc:job/import:import.module'),
+        tests=pyobj('rc:job/test:test.module'),
+        Path=pyobj('rc:path:path.module').Path,
+        probe=pyobj('rc:probe:probe.module'),
+        mark=pyobj('base:mark:mark.module'),
+        recorder=pyobj('rc:import_recorder:import_recorder.module'),
+        registry=service_creg.animate(piece('rc:job/marker_registry:marker_registry.service')),
+        import_to_req=service_creg.animate(piece('rc:job/import_to_req:import_to_req.service')),
+        subsystem_factory=service_creg.animate(piece('base:system/system:subsystem_factory.service')),
+        )
+
+
+def import_item(worker, name, module):
+    item = worker.recorder.htypes.import_recorder.import_cfg_item(
+        import_path=tuple(name.split('.')), resource=worker.svc.mosaic.put(module))
+    return worker.svc.mosaic.put(item)
+
+
+def mark_cfg_items(worker):
+    return (import_item(worker, 'code.base.mark', worker.piece('base:mark:mark.module')),)
+
+
+def run_job(worker, run, job):
+    results = []
+
+    def send_message(remote_peer, local_identity, result):
+        # The worker must be free to enter the next job's scopes as soon as it reports this one.
+        with worker.probe.ProbeContext(), worker.mark.markers_activated(worker.registry, {}):
+            pass
+        results.append(worker.imports.web.summon(worker.svc.mosaic.put(result)))
+
+    run(job, SimpleNamespace(remote_peer=None, local_identity=None),
+        worker.import_to_req, worker.registry, worker.subsystem_factory,
+        SimpleNamespace(send_message=send_message))
+    result, = results
+    return result
