@@ -58,13 +58,21 @@ def recorded_module_piece(worker, name, source, cfg_items):
     return worker.recorder.recorded_python_module(name, source, recorder)
 
 
-def run_job(worker, run, job):
+def run_job(worker, run, job, at_send=None):
+    path = worker.Path.from_piece(job.path)
+    probe = worker.probe.ProbeBase(path, lambda: None)
     results = []
 
     def send_message(remote_peer, local_identity, result):
-        # The worker must be free to enter the next job's scopes as soon as it reports this one.
-        with worker.probe.ProbeContext(), worker.mark.markers_activated(worker.registry, {}):
+        # Check exit at delivery, even if the job failed during cleanup.
+        with pytest.raises(RuntimeError, match='No active probe context'):
+            probe.context
+        with worker.mark.markers_activated(worker.registry, {}):
             pass
+        with pytest.raises(RuntimeError, match='no active job binding'):
+            worker.registry.make_marker(('test', 'wrapper'), path)
+        if at_send:
+            at_send()
         results.append(worker.imports.web.summon(worker.svc.mosaic.put(result)))
 
     run(job, SimpleNamespace(remote_peer=None, local_identity=None),
