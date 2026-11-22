@@ -36,7 +36,7 @@ def test_probe_error_fails_import(worker):
 # Discovery needs the underlying function, but execution must call the
 # decorated test so its probes run.
 def test_cached_wrapped_tests_metadata_and_execution(worker):
-    source = _source('wrapped_tests')
+    source = _source('wrapped.tests')
     imported = _import(worker, source)
     assert isinstance(imported, worker.imports.htypes.import_job.succeeded_result)
     functions = {fn.name: fn for fn in imported.test_functions}
@@ -102,7 +102,7 @@ def test_next_import_has_fresh_services(dirty_worker, program, outcome):
     ])
 def test_cached_probe_uses_fresh_services_after_job_exit(dirty_worker, caplog, function, outcome):
     worker = dirty_worker
-    source = _source('isolation_tests')
+    source = _source('isolation.tests')
     imported = _import(worker, source)
     assert isinstance(imported, worker.imports.htypes.import_job.succeeded_result)
     functions = {fn.name: fn for fn in imported.test_functions}
