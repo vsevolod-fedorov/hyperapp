@@ -29,6 +29,8 @@ incomplete_result = record:
 
 failed_result = record:
   target: string
+  requirements: ref list
+  tested_requirements: ref list
   error: string
   traceback: string list
 

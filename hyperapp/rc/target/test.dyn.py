@@ -6,7 +6,7 @@ from . import htypes
 from .services import (
     mosaic,
     )
-from .code.code_req import TestedCodeReq
+from .code.code_req import TestedCodeReq, UnresolvedCodeModuleError
 from .code.import_dep import ModuleImportDep, UnresolvedImportError, import_deps_error
 from .code.target.import_target import (
     ImportAliasTarget,
@@ -125,14 +125,18 @@ class TestModuleTarget:
         # declarations without adding a test function's observations to its siblings' jobs.
         self._targets.code_imports.check(requirements)
         for req in requirements:
-            if not isinstance(req, TestedCodeReq):
-                continue
             dep = req.resolve(self._targets)
-            if dep.module not in self._tested_modules:
+            if req.is_preloaded:
+                continue
+            if isinstance(req, TestedCodeReq) and dep.module not in self._tested_modules:
                 *package, name = dep.import_path
                 raise ImportRequirementsError(
                     f"This test uses {dep.module.path}, but {self._path} did not declare it as a test subject."
                     f" Add `from .{'.'.join(package)} import {name}` at module level.")
+            if dep not in self._import_deps:
+                raise ImportRequirementsError(
+                    f"{self._path} first imports {'.'.join(dep.import_path)} while running a test."
+                    " Move the import to the module header.")
         self.check_provider_requirements(tested_requirements, when='test runs')
 
     def check_provider_requirements(self, tested_requirements, when):
@@ -142,7 +146,7 @@ class TestModuleTarget:
             if not req.is_preloaded and req.resolve(self._targets) not in provider.import_deps:
                 raise ImportRequirementsError(
                     f"Tested module {req.path} uses {'.'.join(req.import_as)} when the {when},"
-                    " but not when it is imported, so it is not resolved for tests")
+                    " but not when it is imported. Move the import to the module header.")
 
     def _recorded_provider(self, path):
         try:
@@ -234,29 +238,26 @@ class TestModuleTarget:
 
 
 # Test function of a test module, run when the test module imports are resolved.
-# When the test run is incomplete, a next target is added with the new imports resolved.
 class TestTarget:
 
     @classmethod
-    def ensure(cls, targets, module_tgt, function, idx=0):
+    def ensure(cls, targets, module_tgt, function):
         path = module_tgt.path
-        name = f'test/{path.project}/{"/".join(path.path)}/{function.name}/{idx}'
+        name = f'test/{path.project}/{"/".join(path.path)}/{function.name}/0'
         try:
             return targets[name]
         except KeyError:
             pass
-        tgt = cls(targets, name, idx, module_tgt, function)
+        tgt = cls(targets, name, module_tgt, function)
         targets[name] = tgt
         TestAliasTarget.ensure(targets, path, function.name).set_test_tgt(tgt)
         return tgt
 
-    def __init__(self, targets, name, idx, module_tgt, function):
+    def __init__(self, targets, name, module_tgt, function):
         self._targets = targets
         self._name = name
-        self._idx = idx
         self._module_tgt = module_tgt
         self._function = function  # test_job.test_function piece.
-        self._import_deps = set()  # Ones added by incomplete runs; test module ones are kept by its target.
         # Job lifecycle only; RUNNABLE, and FAILED by failed deps, are derived from deps in the state property.
         self._state = TargetState.WAITING
         self._error = None
@@ -283,28 +284,13 @@ class TestTarget:
 
     @property
     def deps(self):
-        return {
-            self._module_tgt,
-            *(dep.target for dep in self._import_deps),
-            }
-
-    @property
-    def _all_import_deps(self):
-        return self._module_tgt.import_deps | self._import_deps
-
-    def add_import_dep(self, dep):
-        # Deps added after the job is started would not be waited for.
-        assert self._state == TargetState.WAITING, (self, self._state)
-        self._import_deps.add(dep)
+        return {self._module_tgt}
 
     # Job is produced only when runnable, so all dep targets are resolved and have results.
     @property
     def job(self):
         path = self._module_tgt.path
-        cfg_items = sorted_cfg_items([
-            *self._module_tgt.cfg_items,
-            *(self._module_tgt.make_cfg_item(dep) for dep in self._import_deps),
-            ])
+        cfg_items = sorted_cfg_items(self._module_tgt.cfg_items)
         return htypes.test_job.test_job(
             target=self._name,
             path=path.piece,
@@ -324,6 +310,9 @@ class TestTarget:
     def _check_requirements(self, requirements, tested_requirements):
         try:
             self._module_tgt.check_test_requirements(requirements, tested_requirements)
+        except UnresolvedCodeModuleError as x:
+            self.job_failed(f"{x}. Move the import to the module header.")
+            return False
         except (ImportRequirementsError, UnresolvedImportError) as x:
             self.job_failed(str(x))
             return False
@@ -340,28 +329,23 @@ class TestTarget:
         self._state = TargetState.RESOLVED
 
     def process_incomplete_job_result(self, requirements, tested_requirements):
-        if not self._check_requirements(requirements, tested_requirements):
-            return
-        deps = {req.resolve(self._targets) for req in requirements}
-        if deps <= self._all_import_deps:
-            # Next job would be incomplete the same way, forever.
-            self.job_failed("Test is incomplete, but has no new imports to resolve")
-            return
-        self._state = TargetState.RESOLVED
-        next_tgt = TestTarget.ensure(self._targets, self._module_tgt, self._function, idx=self._idx + 1)
-        for dep in deps:
-            next_tgt.add_import_dep(dep)
+        if self._check_requirements(requirements, tested_requirements):
+            self.job_failed("Test is incomplete after resolving its module imports")
+
+    def process_failed_job_result(self, requirements, tested_requirements, error, traceback):
+        if self._check_requirements(requirements, tested_requirements):
+            self.job_failed(f"Test failed: {error}", traceback)
 
     @property
     def error(self):
-        return self._error or import_deps_error(self._import_deps)
+        return self._error
 
     @property
     def result(self):
         return None
 
 
-# Follows the last run of a test function: a next one is added while the run is incomplete.
+# Stable public name for a test function.
 # Resolved when the test is passed, failed when it is failed.
 class TestAliasTarget:
 
@@ -427,15 +411,14 @@ def incomplete_result(piece, request, requirement_creg, job_pool):
     log.info("%s: test is incomplete: %s", target, piece)
     requirements = resolve_requirements(requirement_creg, piece.requirements)
     tested_requirements = resolve_requirements(requirement_creg, piece.tested_requirements, "tested module requirement")
-    try:
-        target.process_incomplete_job_result(requirements, tested_requirements)
-    except UnresolvedImportError as x:
-        target.job_failed(str(x))
+    target.process_incomplete_job_result(requirements, tested_requirements)
 
 
-def failed_result(piece, request, job_pool):
+def failed_result(piece, request, requirement_creg, job_pool):
     target = job_pool.job_finished(piece.target)
-    target.job_failed(f"Test failed: {piece.error}", piece.traceback)
+    requirements = resolve_requirements(requirement_creg, piece.requirements)
+    tested_requirements = resolve_requirements(requirement_creg, piece.tested_requirements, "tested module requirement")
+    target.process_failed_job_result(requirements, tested_requirements, piece.error, piece.traceback)
 
 
 def internal_error_result(piece, request, job_pool):

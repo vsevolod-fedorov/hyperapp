@@ -198,13 +198,13 @@ def test_marker_state_is_cleaned_after_incomplete_import():
 
 def test_marker_state_is_cleaned_between_test_jobs():
     states = {
-        'test/sample/subject.tests/test_a_incomplete': 'resolved',
-        'test/sample/subject.tests/test_a_incomplete/0': 'resolved',
-        'test/sample/subject.tests/test_a_incomplete/1': 'resolved',
+        'test/sample/subject.tests/test_a_incomplete': 'failed',
+        'test/sample/subject.tests/test_a_incomplete/1': None,
         'test/sample/subject.tests/test_b_failure': 'failed',
         'test/sample/subject.tests/test_c_success': 'resolved',
         }
     errors = {
+        'test/sample/subject.tests/test_a_incomplete/0': 'code.late while running a test. Move the import to the module header.',
         'test/sample/subject.tests/test_b_failure/0': 'Test failed: RuntimeError: expected test failure',
         }
     _compile_and_check('marker_test_isolation', states, errors)
@@ -244,9 +244,8 @@ def test_probe_job_isolation(worker_count):
         'import/sample/a_incomplete/1': 'resolved',
         'import/sample/a_incomplete/2': 'resolved',
         'import/sample/b_failure/1': 'failed',
-        'test/sample/subject.tests/test_a_incomplete': 'resolved',
-        'test/sample/subject.tests/test_a_incomplete/0': 'resolved',
-        'test/sample/subject.tests/test_a_incomplete/1': 'resolved',
+        'test/sample/subject.tests/test_a_incomplete': 'failed',
+        'test/sample/subject.tests/test_a_incomplete/1': None,
         'test/sample/subject.tests/test_b_failure': 'failed',
         'test/sample/subject.tests/test_c_success': 'resolved',
         'test/sample/subject.tests/test_generator': 'failed',
@@ -255,6 +254,7 @@ def test_probe_job_isolation(worker_count):
         }
     errors = {
         'import/sample/b_failure/1': 'expected import failure',
+        'test/sample/subject.tests/test_a_incomplete/0': 'code.late while running a test. Move the import to the module header.',
         'test/sample/subject.tests/test_b_failure/0': 'RuntimeError: expected test failure',
         'test/sample/subject.tests/test_generator/0': 'RuntimeError: generator exhausted',
         'test/sample/subject.tests/test_async_generator/0': 'RuntimeError: async generator exhausted',
@@ -356,10 +356,9 @@ def test_test_collection():
         'test/sample/modules.tests/test_async': 'resolved',
         'test/sample/modules.tests/test_generator': 'resolved',
         'test/sample/modules.tests/test_async_generator': 'resolved',
-        # Alias follows the last run.
         'test/sample/modules.tests/test_code_used_by_run': 'resolved',
         'test/sample/modules.tests/test_code_used_by_run/0': 'resolved',
-        'test/sample/modules.tests/test_code_used_by_run/1': 'resolved',
+        'test/sample/modules.tests/test_code_used_by_run/1': None,
         }
     _compile_and_check('test_collection', test_states)
 
@@ -432,19 +431,30 @@ def test_tested_imported_late():
         })
 
 
-# Tested module uses an import only when the test runs, so it is not resolved for it, and the test fails.
-# Other tests of its test module are not failed by that, whether they are run by the same worker or not:
-# by one worker, all tests are; by 4, first runs of the 4 tests are run by a worker each.
+# Late imports fail their own test, even when sibling tests reuse the worker.
 @pytest.mark.parametrize('worker_count', [1, 4])
 def test_tested_import_used_by_test_run(worker_count):
     states = {
         'test/sample/lazy.tests/test_fn': 'failed',
         'test/sample/lazy.tests/test_unforced_dependency': 'failed',
-        'test/sample/lazy.tests/test_code_1': 'resolved',
-        'test/sample/lazy.tests/test_code_2': 'resolved',
-        'test/sample/lazy.tests/test_code_3': 'resolved',
+        'test/sample/lazy.tests/test_forced_import': 'failed',
+        'test/sample/lazy.tests/test_forced_import/1': None,
+        'test/sample/lazy.tests/test_unforced_import': 'failed',
+        'test/sample/lazy.tests/test_dotted_import': 'failed',
+        'test/sample/lazy.tests/test_missing_import': 'failed',
+        'test/sample/lazy.tests/test_import_before_failure': 'failed',
+        'test/sample/lazy.tests/test_declared_import': 'resolved',
         }
     _compile_and_check('tested_import_used_by_test_run', states, {
+        'test/sample/lazy.tests/test_forced_import/0':
+            'sample:lazy.tests first imports code.module_1 while running a test. Move the import to the module header.',
+        'test/sample/lazy.tests/test_unforced_import/0':
+            'sample:lazy.tests first imports code.module_1 while running a test. Move the import to the module header.',
+        'test/sample/lazy.tests/test_dotted_import/0': 'Move the import to the module header.',
+        'test/sample/lazy.tests/test_missing_import/0':
+            'Module not found for import: code.nonexistent. Move the import to the module header.',
+        'test/sample/lazy.tests/test_import_before_failure/0':
+            'sample:lazy.tests first imports code.module_1 while running a test. Move the import to the module header.',
         'test/sample/lazy.tests/test_fn/0':
             "Tested module sample:lazy uses code.module_1.fn_1 when the test runs, but not when it is imported",
         'test/sample/lazy.tests/test_unforced_dependency/0':

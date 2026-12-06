@@ -342,8 +342,8 @@ command-line target selection.
 * ``boot_service/<name>``: boot service, resolved from the start; its result is the loaded service resource.
 * ``module/test/<project>/<path>``: test module imports. Added after classification of the first attempts;
   holds the test configuration and readiness dependencies for its test jobs.
-* ``test/<project>/<path>/<function>/<idx>``: test run. Next one is added while the run is incomplete.
-* ``test/<project>/<path>/<function>``: test alias, follows the last run. Resolved when the test is passed.
+* ``test/<project>/<path>/<function>/0``: the single test run.
+* ``test/<project>/<path>/<function>``: test alias. Resolved when the test is passed.
 * ``project/<project>``: resource output for that project. A failed compiled module prevents that
   project's output. A test-only project can have no output to block and still fail the build.
 
@@ -439,9 +439,11 @@ Test-module import retries report tested requirements separately too. They enfor
 new code imports and add preloaded requirements from successful attempts, so import-time uses are retained
 even if the cached module is not executed again by a test (``probes``, ``constructor_import_cache``).
 
-An incomplete run gets a retry with its new imports resolved. If a test accesses a declared subject
-through ordinary ``code``, the attempt fails with a mixed-import diagnostic instead of scheduling
-a retry. A successful run that merely reads the second import fails the same check
+Code module dependencies must be discovered by import jobs. A test that first imports an ordinary
+code module while it runs fails with a diagnostic to move the import to the importing module's header;
+it never gets a retry with an expanded configuration (``tested_import_used_by_test_run``).
+If a test accesses a declared subject through ordinary ``code``, it fails with a mixed-import
+diagnostic. A successful run that merely reads the second import fails the same check
 (``mixed_module_imports``).
 
 Planned resource generation, services and actors

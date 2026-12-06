@@ -4,6 +4,10 @@ from .code.import_dep import ModuleImportDep, UnresolvedImportError
 from .code.path import Path
 
 
+class UnresolvedCodeModuleError(UnresolvedImportError):
+    pass
+
+
 @dataclass(frozen=True)
 class CodeReq:
     path: Path
@@ -33,10 +37,10 @@ class CodeReq:
                 continue
             break
         else:
-            raise UnresolvedImportError(f"{self.path}: Module not found for import: {'.'.join(self.import_as)}")
+            raise UnresolvedCodeModuleError(f"{self.path}: Module not found for import: {'.'.join(self.import_as)}")
         if module.import_tgt is None and module.module_tgt is None:
             # Only manual modules having a module resource get a target.
-            raise UnresolvedImportError(
+            raise UnresolvedCodeModuleError(
                 f"{self.path}: Manual module has no {module.path.path[-1]}.module resource"
                 f" for import: {'.'.join(self.import_as)}")
         return ModuleImportDep(self.import_as[:prefix_len + idx], module, testing_project=self._testing_project)

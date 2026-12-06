@@ -42,7 +42,17 @@ def run_test_job(piece, request, import_to_req, marker_registry, subsystem_facto
         with job_active(subsystem_factory, marker_registry, active_modules) as context:
             try:
                 module = pyobj_creg.animate(module_piece)
-                _run_test_fn(getattr(module, piece.function.name), piece.function)
+                owners = {name: active.path for name, active in active_modules.items()}
+                owners[module.__name__] = path
+                try:
+                    _run_test_fn(getattr(module, piece.function.name), piece.function)
+                except ModuleNotFoundError as x:
+                    # A dotted relative import can miss Python's module cache before reaching a recorder.
+                    for name, owner in owners.items():
+                        if x.name and x.name.startswith((name + '.code', name + '.tested')):
+                            x.add_note(f"{owner}: Move the import to the module header.")
+                            break
+                    raise
             except Exception as x:
                 if collection_error := find_collection_error(x):
                     raise collection_error
@@ -105,6 +115,8 @@ def _test_result(piece, requirements, tested_requirements, constructors, error):
     log.info("Test failed: %s", error)
     return htypes.test_job.failed_result(
         target=piece.target,
+        requirements=requirements,
+        tested_requirements=tested_requirements,
         # Assertion errors have no message, so the exception type is included.
         error=''.join(traceback.format_exception_only(error)).strip(),
         traceback=tuple(traceback.format_tb(error.__traceback__)),

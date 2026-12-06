@@ -1,6 +1,6 @@
 import asyncio
 
-from . import code
+from .code import module_4
 from .tested.code import module_1
 from .tested.code import module_2
 from .tested.code import module_3
@@ -38,7 +38,5 @@ async def test_async_generator():
     assert module_3.fn_3() == 555
 
 
-# Gets untested module_4 by attribute only when run, so the first run is incomplete,
-# and the next one gets it resolved.
 def test_code_used_by_run():
-    assert code.module_4.fn_4() == 444
+    assert module_4.fn_4() == 444
