@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from worker_job_support import TEST_DIR, mark_cfg_items, run_job, worker
+from worker_job_support import TEST_DIR, import_item, mark_cfg_items, recorded_module_piece, run_job, worker
 
 
 SOURCES_DIR = TEST_DIR / 'resources' / 'probe_jobs'
@@ -13,17 +13,17 @@ def _source(name):
     return (SOURCES_DIR / f'{name}.dyn.py').read_text()
 
 
-def _import(worker, source):
+def _import(worker, source, *, name='subject', cfg_items=None):
     job = worker.pyobj('rc:job/import.t:import_job')(
-        target='job', path=worker.Path('sample', ('subject',)).piece,
-        source=source, cfg_items=mark_cfg_items(worker))
+        target='job', path=worker.Path('sample', (name,)).piece,
+        source=source, cfg_items=mark_cfg_items(worker) if cfg_items is None else cfg_items)
     return run_job(worker, worker.imports.run_import_job, job)
 
 
-def _test(worker, source, function):
+def _test(worker, source, function, *, name='subject', cfg_items=None):
     job = worker.pyobj('rc:job/test.t:test_job')(
-        target='job', path=worker.Path('sample', ('subject',)).piece,
-        source=source, cfg_items=mark_cfg_items(worker), function=function)
+        target='job', path=worker.Path('sample', (name,)).piece, function=function,
+        source=source, cfg_items=mark_cfg_items(worker) if cfg_items is None else cfg_items)
     return run_job(worker, worker.tests.run_test_job, job)
 
 
@@ -62,6 +62,21 @@ def test_cached_wrapped_tests_metadata_and_execution(worker):
     assert 'async generator exhausted' in run('test_async_generator', job.failed_result).error
     run('test_incomplete', job.incomplete_result)
     run('test_sync', job.succeeded_result)
+
+
+def test_cold_import_retry_and_cached_test_share_active_provider(worker):
+    provider = recorded_module_piece(worker, 'subject', _source('retry_subject'), mark_cfg_items(worker))
+    cfg = (import_item(worker, 'tested.code.subject', provider),)
+    source = _source('retry_subject.tests')
+    # Simulate an import retry on a worker that has never imported the module
+    # under test. Its probes must be active during the test module's import.
+    imported = _import(worker, source, name='retry_subject.tests', cfg_items=cfg)
+    assert isinstance(imported, worker.imports.htypes.import_job.succeeded_result)
+    function, = imported.test_functions
+    # Run the test on the same worker. It must reuse the cached module and
+    # the same probes, but with fresh job-local state.
+    tested = _test(worker, source, function, name='retry_subject.tests', cfg_items=cfg)
+    assert isinstance(tested, worker.tests.htypes.test_job.succeeded_result)
 
 
 @pytest.fixture

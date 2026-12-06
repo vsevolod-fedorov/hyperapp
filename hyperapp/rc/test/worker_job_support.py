@@ -51,6 +51,13 @@ def mark_cfg_items(worker):
     return (import_item(worker, 'code.base.mark', worker.piece('base:mark:mark.module')),)
 
 
+def recorded_module_piece(worker, name, source, cfg_items):
+    path = worker.Path('sample', tuple(name.split('/')))
+    recorder = worker.recorder.import_recorder_piece(
+        path.piece, [worker.imports.web.summon(ref) for ref in cfg_items])
+    return worker.recorder.recorded_python_module(name, source, recorder)
+
+
 def run_job(worker, run, job):
     results = []
 
