@@ -1,4 +1,5 @@
 from . import code
+from . import htypes
 from .tested.code import lazy
 
 
@@ -25,6 +26,11 @@ def test_dotted_import():
 
 def test_missing_import():
     from .code import nonexistent
+
+
+def test_cached_htypes_import():
+    # Even a cache hit must not make a function-local htypes import legal.
+    from . import htypes
 
 
 def test_import_before_failure():

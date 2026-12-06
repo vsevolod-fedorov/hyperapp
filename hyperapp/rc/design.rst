@@ -435,6 +435,9 @@ test returns normally: reading an unresolved import does not necessarily force i
 Types and boot services are the exception: a tested module takes ones its passed local test runs use, and gives them
 in its resources. Being resolved from the start, they do not change what it waits for (``type_import``,
 ``boot_service_import``).
+``from . import htypes`` belongs in the module header. During test execution,
+``htypes.<module>.<type>`` may be looked up for the first time, but importing the
+namespace again is an error even if Python has cached it.
 Test-module import retries report tested requirements separately too. They enforce the same restriction on
 new code imports and add preloaded requirements from successful attempts, so import-time uses are retained
 even if the cached module is not executed again by a test (``probes``, ``constructor_import_cache``).

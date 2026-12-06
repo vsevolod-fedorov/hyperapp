@@ -1,6 +1,8 @@
 import asyncio
+import builtins
 import logging
 import traceback
+from contextlib import contextmanager
 
 from . import htypes
 from .services import (
@@ -45,7 +47,8 @@ def run_test_job(piece, request, import_to_req, marker_registry, subsystem_facto
                 owners = {name: active.path for name, active in active_modules.items()}
                 owners[module.__name__] = path
                 try:
-                    _run_test_fn(getattr(module, piece.function.name), piece.function)
+                    with _header_imports_closed(owners):
+                        _run_test_fn(getattr(module, piece.function.name), piece.function)
                 except ModuleNotFoundError as x:
                     # A dotted relative import can miss Python's module cache before reaching a recorder.
                     for name, owner in owners.items():
@@ -77,6 +80,26 @@ def run_test_job(piece, request, import_to_req, marker_registry, subsystem_facto
     else:
         result = _test_result(piece, requirements, tested_requirements, constructors, error)
     transport.send_message(request.remote_peer, request.local_identity, result)
+
+
+@contextmanager
+def _header_imports_closed(owners):
+    # Python can satisfy `from . import htypes` from the package without invoking a
+    # finder or recorder. Check the import statement; ordinary type lookups stay untouched.
+    original = builtins.__import__
+
+    def checked_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 1 and globals and globals.get('__package__') in owners:
+            if name.split('.', 1)[0] == 'htypes' or (not name and 'htypes' in (fromlist or ())):
+                owner = owners[globals['__package__']]
+                raise ImportError(f"{owner}: Move the htypes import to the module header.")
+        return original(name, globals, locals, fromlist, level)
+
+    builtins.__import__ = checked_import
+    try:
+        yield
+    finally:
+        builtins.__import__ = original
 
 
 def _run_test_fn(fn, function):

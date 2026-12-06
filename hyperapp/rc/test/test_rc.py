@@ -442,6 +442,7 @@ def test_tested_import_used_by_test_run(worker_count):
         'test/sample/lazy.tests/test_unforced_import': 'failed',
         'test/sample/lazy.tests/test_dotted_import': 'failed',
         'test/sample/lazy.tests/test_missing_import': 'failed',
+        'test/sample/lazy.tests/test_cached_htypes_import': 'failed',
         'test/sample/lazy.tests/test_import_before_failure': 'failed',
         'test/sample/lazy.tests/test_declared_import': 'resolved',
         }
@@ -451,6 +452,7 @@ def test_tested_import_used_by_test_run(worker_count):
         'test/sample/lazy.tests/test_unforced_import/0':
             'sample:lazy.tests first imports code.module_1 while running a test. Move the import to the module header.',
         'test/sample/lazy.tests/test_dotted_import/0': 'Move the import to the module header.',
+        'test/sample/lazy.tests/test_cached_htypes_import/0': 'Move the htypes import to the module header.',
         'test/sample/lazy.tests/test_missing_import/0':
             'Module not found for import: code.nonexistent. Move the import to the module header.',
         'test/sample/lazy.tests/test_import_before_failure/0':
