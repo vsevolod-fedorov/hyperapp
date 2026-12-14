@@ -60,4 +60,8 @@ class RecordMtResourceType:
         return (piece, sources)
 
     def reverse_resolve(self, resource, resolver, resource_dir):
-        raise NotImplementedError("TODO")
+        return record_def_mt(
+            name=resource.name,
+            base=resolver(resource.base) if resource.base is not None else None,
+            fields=tuple(field_def_mt(field.name, resolver(field.type)) for field in resource.fields),
+            )

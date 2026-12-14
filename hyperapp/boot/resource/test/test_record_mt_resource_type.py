@@ -114,4 +114,17 @@ def test_resolve(mosaic, pyobj_creg, resource_type_producer, init):
 
 
 def test_reverse_resolve(mosaic, pyobj_creg, resource_type_producer, init):
-    pass  # TODO
+    resource_type = resource_type_producer(record_mt)
+    names = {
+        'base.t': mosaic.put(record_mt('other', 'base', None, ())),
+        'builtin:type:int': pyobj_creg.actor_to_ref(tInt),
+        None: None,
+        }
+    refs = {ref: name for name, ref in names.items()}
+    for data in [
+            {'name': 'sample', 'base': 'base.t', 'fields': {'count': 'builtin:type:int'}},
+            {'name': 'service', 'base': None, 'fields': {}},
+            ]:
+        piece, _ = resource_type.resolve(resource_type.from_dict(data), mock_ctx(names))
+        definition = resource_type.reverse_resolve(piece, refs.__getitem__, None)
+        assert resource_type.to_dict(definition) == data
