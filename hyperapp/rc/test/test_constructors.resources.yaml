@@ -7,7 +7,10 @@ definitions:
       file_name: test_constructors.dyn.py
       imports:
         pyobj:
+          htypes.builtin.attribute: builtin:type:attribute
+          htypes.builtin.record_mt: builtin:type:record_mt
           htypes.test_constructors.constructor: test_constructors.t:constructor
+          services.mosaic: builtin:service:mosaic
           code.ctr_collector: rc:ctr_collector:ctr_collector.module
           code.path: rc:path:path.module
           code.probe: rc:probe:probe.module
@@ -48,3 +51,19 @@ definitions:
   test.constructor:
     type: rc:job/import_to_req:import_prefix.t
     value: [test, constructor]
+
+  root_marker.attr:
+    type: builtin:type:attribute
+    value:
+      object: test_constructors.module
+      attr_name: root_marker
+
+  root_marker.actor:
+    type: base:system/system.t:actor
+    value:
+      fn: root_marker.attr
+      service_params: {}
+
+  test.root:
+    type: rc:job/import_to_req:import_prefix.t
+    value: [test, root]

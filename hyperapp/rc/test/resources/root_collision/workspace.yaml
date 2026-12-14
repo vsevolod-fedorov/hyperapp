@@ -1,0 +1,19 @@
+projects:
+  broken:
+    path: broken
+    local_name: broken
+    imports:
+      base: base
+  consumer:
+    path: consumer
+    local_name: consumer
+    imports:
+      lib: broken
+  independent:
+    path: independent
+    local_name: independent
+    imports: {}
+  base:
+    path: ../../../../base
+    local_name: base
+    imports: {}

@@ -10,6 +10,13 @@ definitions:
         base:transport/transport:transport.service: transport.config
         requirement_creg:requirement_creg.service: requirement_creg.config
         rc_constructor_creg:rc_constructor_creg.service: rc_constructor_creg.config
+        base:resource/name:resource_name_creg.service: resource_name_creg.config
+
+  resource_name_creg.config:
+    type: base:system/system.t:typed_item_list
+    value:
+      items:
+        builtin:type:record_mt: service_constructor:service_type_resource_name.actor
 
   service_config_creg.config:
     type: base:system/system.t:typed_item_list

@@ -107,6 +107,31 @@ def test_equal_roots(worker_count):
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])
+def test_multiple_roots(worker_count):
+    states = {'test/sample/subject.tests/test_second': 'resolved'}
+    constructors = {'sample:subject': {'root:Group.first': 'common', 'root:Group.second': 'common'}}
+    _compile_and_check('multiple_roots', states, worker_count=worker_count, expected_constructors=constructors)
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_root_collision(worker_count):
+    states = {
+        'module/compiled/broken/subject': 'resolved',
+        'project/broken': 'failed',
+        'project/consumer': 'failed',
+        'project/independent': 'resolved',
+        }
+    errors = {
+        'project/broken': (
+            "Name broken:subject:same.service.t is derived for two pieces:"
+            " builtin.record_mt(module_name='subject', name='same', base=None, fields=())"
+            " and builtin.record_mt(module_name='subject', name='same', base=ref("),
+        'project/consumer': "Unavailable generated resources from ['broken']",
+        }
+    _compile_and_check('root_collision', states, errors, worker_count=worker_count)
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
 def test_constructors(worker_count):
     states = {
         'test/sample/constructors.tests/test_first': 'resolved',

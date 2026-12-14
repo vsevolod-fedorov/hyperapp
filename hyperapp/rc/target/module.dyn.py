@@ -67,7 +67,11 @@ class CompiledModuleTarget:
 
     @property
     def resource_roots(self):
-        return (self.result,)
+        module = self.result
+        roots = [module]
+        for ctr in self.constructors:
+            roots.extend(ctr.resource_roots(module))
+        return tuple(roots)
 
     # A content ref alone cannot distinguish imports of identical modules.
     @property

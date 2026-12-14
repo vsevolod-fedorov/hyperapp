@@ -227,8 +227,8 @@ Constructors
 is the provider's ``rc.path.Path``, and ``key`` is a nonempty, provider-local semantic identity, including
 the constructor kind where necessary. It is not a generated resource name. ``piece`` returns the concrete
 serializable payload; its type is registered with ``rc_constructor_creg`` to a pure ``from_piece`` actor.
-The actor reconstructs a ``Constructor`` with the same path, key and payload. These are the only hooks
-implemented here: resource/component generation and provider-target hooks are not part of this stage.
+The actor reconstructs a ``Constructor`` with the same path, key and payload. Its
+``resource_roots(module)`` hook contributes zero or more pieces to the completed provider's file.
 
 The wire envelope ``constructor.constructor`` contains ``path``, ``key`` and the payload ref. Successful
 import and test result pieces carry ``constructors: ref list`` of these envelopes. Other result types have
@@ -302,8 +302,7 @@ compilation. Decoder errors include the provider, key and originating target. Re
 the exception type and notes, so an exception with no message still appears in compilation diagnostics.
 Once accepted, compiled providers expose reconstructed objects through ``CompiledModuleTarget.constructors``;
 ``CompileResult.constructors`` exposes the validated payload snapshots by provider Path, without calling
-constructor hooks again. Later changes to reconstructed objects do not alter these snapshots. This does not
-create resource outputs yet.
+constructor hooks again. Later changes to reconstructed objects do not alter these snapshots.
 
 ``test/test_constructors.dyn.py`` supplies a minimal test-only constructor and marker, with an import-time
 declaration and call-time observation. ``test/test_constructor_jobs.py`` uses the real job entry points and
@@ -315,11 +314,9 @@ Their complete source programs are in ``test/resources/constructor_jobs``. ``con
 ``constructor_conflict`` and ``constructor_import_cache`` check observable accepted pieces/diagnostics
 with one and four workers, including the existing second compile with generated resources loaded.
 
-The next resource-generation stage can consume ``CompiledModuleTarget.constructors`` after its existing
-import/test dependencies resolve. It still needs component/resource generation hooks and integration with
-resource locations and naming. Production payload types and their decoding registrations belong with their
-concrete providers; there is no service inference, service/actor provider target, project configuration,
-fixture, ``ctx_actor`` or legacy ``System``/``SystemJob`` integration here.
+Output consumes ``CompiledModuleTarget.constructors`` only after import and local test dependencies
+resolve (see `Resource output`_). Production payloads and decoding registrations belong with their
+concrete providers.
 
 Targets
 +++++++
@@ -462,7 +459,10 @@ Resource output
 +++++++++++++++
 
 ``CompiledModuleTarget.result`` remains the Python module used for imports. After jobs finish,
-``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``. Naming and dumping
+``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``. Each compiled module
+supplies itself and passes that final piece to its accepted constructors in key order. Every returned
+root is emitted, even if unreferenced. The hook runs on the master, outside worker jobs, and does not
+change the accepted payloads or the module's imports. Naming and dumping
 run before the final target states are reported. A name clash fails the owning project and ``all``,
 giving the full name and both pieces. RC withholds that project's files and any output referring
 to those withheld files. Independent projects still publish their files.
@@ -490,6 +490,17 @@ would make visibility depend on traversal order and could introduce new project 
 Derive names through ``resource_name_creg`` in the defining file's context, including for nested
 attributes. Follow every reference, even if the naming actor doesn't use it
 (``base/test/test_resource_name.py``).
+
+RC's generated ``record_mt`` roots currently represent service types, named ``<name>.service.t``
+by ``service_constructor.dyn.py``. The standard record resource format supplies ``module_name`` from the
+file stem on load, so constructors use the provider's module name. Base and field type references
+round-trip through the normal resolver (``boot/resource/test/test_record_mt_resource_type.py``).
+The loader registers definitions before resolving their types, so alphabetical output can put
+a service before its own type (``boot/resource/test/test_resource_module_loader.py``).
+The test-only ``mark.test.root`` probe exercises import and test contributions and shared
+children in `multiple_roots <test/resources/multiple_roots/>`_.
+`root_collision <test/resources/root_collision/>`_ checks that different records deriving the same
+name fail publication without suppressing an independent project's file.
 
 Planned services and actors
 +++++++++++++++++++++++++++

@@ -3,7 +3,7 @@ RC migration: markers, probes, constructors, services and actors
 
 Work on ``master``. Compare service and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: S4.**
+the remaining work and gives acceptance criteria. **Next: S5a.**
 
 Completed foundation
 ++++++++++++++++++++
@@ -13,6 +13,10 @@ Completed foundation
 * S3 (``9ee7c28b9``): constructor collection, cached declaration replay, successful-result
   transport and atomic acceptance on the master. ``CompiledModuleTarget.constructors``
   exposes the accepted constructors for one provider.
+* S4: multiple resource roots per location, including constructor contributions after
+  local tests, deterministic placement, project-owned output errors and ``record_mt``
+  round trips. See `Resource output <design.rst#resource-output>`_ and the
+  ``multiple_roots``, ``equal_roots`` and ``root_collision`` workspaces.
 
 Later changes enforce module-scope imports in tests (``b33576bfd``, ``1f3185243``)
 and route the build through the owning projects (``c7f4dc44c``). A failed consumer
@@ -37,29 +41,6 @@ require byte-identical files. Run stateful cases with one and four workers. From
 onward, load and invoke generated services and actors in a fresh runtime without probes.
 General fixtures, ``ctx_actor``, UI markers and the legacy ``System``, ``SystemJob``
 and cache infrastructure are outside this migration.
-
-S4 — Multiple resource roots
-+++++++++++++++++++++++++++++
-
-Keep ``CompiledModuleTarget.result`` as the importable Python module. Give project
-output a separate collection of roots per location. Once a compiled module's import
-and test dependencies resolve, use a test constructor to contribute roots alongside
-the module. Do not introduce service provider targets yet.
-
-Extend ``base/resource/name.dyn.py`` to start from every root. The dumper already
-groups named pieces by location. Reuse ``resource_name_creg`` and add naming context
-only where a concrete piece cannot derive a unique name. Preserve loaded manual names
-and discard previous names at replaced locations.
-
-Decide how to place shared children and how to represent equal roots explicitly
-requested at different locations. The current piece-to-location map can silently
-drop one placement. Make the outcome independent of job completion order and ensure
-each reference is valid from the referring project.
-
-Verify unreferenced roots, nested attributes, service ``record_mt`` round trips,
-shared children, equal roots and replacement of a previous generation. A name clash
-must identify both pieces and fail the owning project without losing independent
-projects' output. Leave source-less configuration files to S5b.
 
 S5a — Object services and provider identity
 +++++++++++++++++++++++++++++++++++++++++++

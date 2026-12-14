@@ -1,0 +1,53 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  common.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: common
+      base: null
+      fields: {}
+
+  first.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: first
+      base: common.service.t
+      fields: {}
+
+  second.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: second
+      base: common.service.t
+      fields: {}
+
+  subject.Group.attr:
+    type: builtin:type:attribute
+    value:
+      object: subject.module
+      attr_name: Group
+
+  subject.Group.first.attr:
+    type: builtin:type:attribute
+    value:
+      object: subject.Group.attr
+      attr_name: first
+
+  subject.Group.second.attr:
+    type: builtin:type:attribute
+    value:
+      object: subject.Group.attr
+      attr_name: second
+
+  subject.module:
+    type: builtin:type:python_module
+    value:
+      module_name: subject
+      file_name: subject.dyn.py
+      imports:
+        pyobj:
+          code.base.mark: base:mark:mark.module
+          services.mosaic: builtin:service:mosaic
+        raw: {}

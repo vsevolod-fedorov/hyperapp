@@ -1,0 +1,22 @@
+definitions:
+
+  service_constructor.module:
+    type: builtin:type:python_module
+    value:
+      module_name: service_constructor
+      file_name: service_constructor.dyn.py
+      imports:
+        pyobj: {}
+        raw: {}
+
+  service_type_resource_name.attr:
+    type: builtin:type:attribute
+    value:
+      object: service_constructor.module
+      attr_name: service_type_resource_name
+
+  service_type_resource_name.actor:
+    type: base:system/system.t:actor
+    value:
+      fn: service_type_resource_name.attr
+      service_params: {}

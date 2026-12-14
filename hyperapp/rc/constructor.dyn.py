@@ -19,6 +19,9 @@ class Constructor:
     def piece(self):
         raise NotImplementedError(self)
 
+    def resource_roots(self, module):
+        return ()
+
 
 def _validate_identity(path, key):
     if not isinstance(path, Path) or not path.project or not path.path or not all(path.path):
