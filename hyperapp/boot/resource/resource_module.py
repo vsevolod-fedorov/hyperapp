@@ -10,13 +10,20 @@ log = logging.getLogger(__name__)
 
 class _Definition:
 
-    def __init__(self, name, type, value):
+    def __init__(self, name, type_name, value):
         self._name = name
-        self._type = type
+        self._type_name = type_name
         self._value = value
 
     def resolve(self, ctx):
-        piece, type_sources = self._type.resolve(self._value, ctx)
+        # A file sorted by resource name can put a service before its own type.
+        # Look up the type only after every definition has been registered.
+        resource_type = ctx.resource_type(self._type_name)
+        try:
+            definition = resource_type.from_dict(self._value)
+        except Exception as x:
+            raise RuntimeError(f"{ctx!r}: Error resolving definition {self._name}: {x}") from x
+        piece, type_sources = resource_type.resolve(definition, ctx)
         sources = {
             **type_sources,
             piece: (ctx.project_name, ctx.path, ResourceModuleSource(self._name)),
@@ -33,23 +40,6 @@ def _load_yaml(bytes, source_path):
         loader.dispose()
 
 
-def _load_definition(pyobj_creg, resource_type_producer, ctx, name, data):
-    log.debug("%s: Load %r: %s", ctx, name, data)
-    try:
-        type_name = data['type']
-        value_dict = data['value']
-    except KeyError as x:
-        raise RuntimeError(f"{ctx!r}: definition {name!r} has no {x.args[0]!r} attribute")
-    resource_t_piece = ctx.resolve_name(type_name)
-    resource_t = pyobj_creg.animate(resource_t_piece)
-    definition_t = resource_type_producer(resource_t)
-    try:
-        definition = definition_t.from_dict(value_dict)
-    except Exception as x:
-        raise RuntimeError(f"{ctx!r}: Error resolving definition {name}: {x}")
-    return _Definition(name, definition_t, definition)
-
-
 class ResourceModuleLoader:
 
     _ext = '.resources.yaml'
@@ -62,8 +52,12 @@ class ResourceModuleLoader:
         name = fname[:-len(self._ext)]
         return (*file_path[:-1], name)
 
-    def load_definitions(
-            self, pyobj_creg, mosaic, builtin_name_to_type, resource_type_producer, ctx, bytes, source_path):
+    def load_definitions(self, pyobj_creg, mosaic, builtin_name_to_type, ctx, bytes, source_path):
         data = _load_yaml(bytes, source_path)
         for name, contents in data.get('definitions', {}).items():
-            yield (name, _load_definition(pyobj_creg, resource_type_producer, ctx, name, contents))
+            log.debug("%s: Load %r: %s", ctx, name, contents)
+            try:
+                definition = _Definition(name, contents['type'], contents['value'])
+            except KeyError as x:
+                raise RuntimeError(f"{ctx!r}: definition {name!r} has no {x.args[0]!r} attribute") from x
+            yield (name, definition)

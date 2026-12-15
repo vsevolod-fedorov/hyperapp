@@ -93,8 +93,7 @@ class TypeModuleLoader:
         name = fname[:-len(self._ext)]
         return (*file_path[:-1], f'{name}.t')
 
-    def load_definitions(
-            self, pyobj_creg, mosaic, builtin_name_to_type, resource_type_producer, ctx, bytes, source_path):
+    def load_definitions(self, pyobj_creg, mosaic, builtin_name_to_type, ctx, bytes, source_path):
         module_name = ctx.path[-1].removesuffix('.t')
         text = bytes.decode()
         source_tuple = (ctx.project_name, ctx.path, TextSource(text))

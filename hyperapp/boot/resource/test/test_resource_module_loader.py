@@ -24,6 +24,12 @@ def test_primitive_types(loader):
     assert sources[123] == ('primitive', ('sample',), ResourceModuleSource('an_int'))
 
 
+def test_service_before_its_type(loader, pyobj_creg):
+    resources, _ = loader({'proj': 'forward_type'})
+    service_t = pyobj_creg.animate(resources['proj', ('sample',), 'clock.service.t'])
+    assert resources['proj', ('sample',), 'clock.service'] == service_t()
+
+
 def test_resolve_local(web, loader):
     resources, sources = loader({'a-project': 'resolve_local'})
     attr = resources['a-project', ('sample',), 'an_attribute.attr']

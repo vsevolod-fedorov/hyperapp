@@ -1,0 +1,12 @@
+definitions:
+
+  clock.service:
+    type: clock.service.t
+    value: {}
+
+  clock.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: clock
+      base: null
+      fields: {}

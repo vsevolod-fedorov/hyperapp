@@ -79,6 +79,10 @@ class _Context:
     def path(self):
         return self._path
 
+    def resource_type(self, name):
+        resource_t = self._loader._pyobj_creg.animate(self.resolve_name(name))
+        return self._loader._resource_type_producer(resource_t)
+
     def resolve_to_ref(self, name):
         return self._loader._mosaic.put(self.resolve_name(name))
 
@@ -212,15 +216,7 @@ class _ResourceLoader:
         # Builtins included, so every loaded piece can be named back, like types of resources.
         return (dict(self._name_tuple_to_piece), self._piece_to_source)
 
-    # def _has_module(self, project_name, path):
-    #     return (project_name, path) in self._has_modules
-
     def _has_name(self, project_name, path, name):
-        if (project_name, path, name) not in self._name_tuple_to_definition:
-            try:
-                self._load_definitions(project_name, path)
-            except KeyError:
-                return False
         return (project_name, path, name) in self._name_tuple_to_definition
 
     _loaders = {
@@ -248,12 +244,9 @@ class _ResourceLoader:
             definition = self._name_tuple_to_definition[name_tuple]
         except KeyError:
             project_name, path, _ = name_tuple
-            if project_name == 'builtin':
-                raise
-            if (project_name, path) not in self._project_and_path_to_loader:
+            if (project_name, path) not in self._has_modules:
                 raise KeyError((project_name, path))
-            self._load_definitions(project_name, path)
-            definition = self._name_tuple_to_definition[name_tuple]
+            raise
         ctx = _Context.from_name_tuple(self, name_tuple)
         piece, sources = definition.resolve(ctx)
         self._name_tuple_to_piece[name_tuple] = piece
@@ -266,8 +259,7 @@ class _ResourceLoader:
         bytes = self._projects[project_name].path_to_bytes[rec.file_path]
         ctx = _Context(self, project_name, path)
         for name, definition in rec.loader.load_definitions(
-                self._pyobj_creg, self._mosaic, self._builtin_name_to_type, self._resource_type_producer,
-                ctx, bytes, source_path):
+                self._pyobj_creg, self._mosaic, self._builtin_name_to_type, ctx, bytes, source_path):
             self._name_tuple_to_definition[(project_name, path, name)] = definition
 
 
