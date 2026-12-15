@@ -102,6 +102,11 @@ def _check_constructors(result, expected):
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])
+def test_equal_roots(worker_count):
+    _compile_and_check('equal_roots', worker_count=worker_count)
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
 def test_constructors(worker_count):
     states = {
         'test/sample/constructors.tests/test_first': 'resolved',

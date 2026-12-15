@@ -140,7 +140,7 @@ def test_reverse_resolve(mosaic, resource_type_producer, init):
     reverse_names = {
         value: key for key, value in names.items()
         }
-    def reverse_resolve_name(name):
+    def reverse_resolve_name(name, *, import_name):
         return reverse_names[name]
 
     resource = resource_t(

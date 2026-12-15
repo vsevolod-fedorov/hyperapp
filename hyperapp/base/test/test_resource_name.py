@@ -1,4 +1,6 @@
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,8 +23,9 @@ def mosaic(module):
 
 
 @pytest.fixture
-def name_resources(module):
-    return module.make_name_resources()
+def resource_namer(module):
+    projects = {'proj': SimpleNamespace(imports={'base': 'base'})}
+    return partial(module.make_resource_namer, projects)
 
 
 def _python_module(mosaic, name, imports=()):
@@ -36,20 +39,22 @@ def _python_module(mosaic, name, imports=()):
         )
 
 
-def test_located_module(mosaic, name_resources):
+def test_located_module(mosaic, resource_namer):
     module = _python_module(mosaic, 'module_1')
-    piece_to_name = name_resources({}, {('proj', ('dir', 'module_1')): module})
-    assert piece_to_name == {module: ('proj', ('dir', 'module_1'), 'module_1.module')}
+    location = ('proj', ('dir', 'module_1'))
+    namer = resource_namer({}, {location: [module]})
+    assert namer.name_location(location) == {'module_1.module': module}
 
 
-def test_located_module_replaces_known_name(mosaic, name_resources):
+def test_located_module_replaces_known_name(mosaic, resource_namer):
     module = _python_module(mosaic, 'module_1')
     known_names = {('proj', ('old',), 'old.module'): module}
-    piece_to_name = name_resources(known_names, {('proj', ('module_1',)): module})
-    assert piece_to_name == {module: ('proj', ('module_1',), 'module_1.module')}
+    location = ('proj', ('module_1',))
+    namer = resource_namer(known_names, {location: [module]})
+    assert namer.name_location(location) == {'module_1.module': module}
 
 
-def test_elements(mosaic, name_resources):
+def test_elements(mosaic, resource_namer):
     known_module = _python_module(mosaic, 'known')
     other_module = _python_module(mosaic, 'other')
     cls = attribute_t(object=mosaic.put(other_module), attr_name='SomeClass')
@@ -59,54 +64,95 @@ def test_elements(mosaic, name_resources):
         ('code.other.some_method', method),
         ])
     known_names = {('base', ('known',), 'known.module'): known_module}
-    piece_to_name = name_resources(known_names, {('proj', ('module_1',)): module})
     location = ('proj', ('module_1',))
-    assert piece_to_name == {
-        known_module: ('base', ('known',), 'known.module'),
-        module: (*location, 'module_1.module'),
-        other_module: (*location, 'other.module'),
-        cls: (*location, 'other.SomeClass.attr'),
-        method: (*location, 'other.SomeClass.some_method.attr'),
+    namer = resource_namer(known_names, {location: [module]})
+    assert namer.name_of(known_module, location) == ('base', ('known',), 'known.module')
+    assert namer.name_location(location) == {
+        'module_1.module': module,
+        'other.module': other_module,
+        'other.SomeClass.attr': cls,
+        'other.SomeClass.some_method.attr': method,
         }
 
 
-def test_known_name_in_replaced_file(mosaic, name_resources):
+def test_known_name_in_replaced_file(mosaic, resource_namer):
     other_module = _python_module(mosaic, 'other')
     module = _python_module(mosaic, 'module_1', imports=[('code.other', other_module)])
     location = ('proj', ('module_1',))
     # Loaded from the file which is replaced now.
     known_names = {(*location, 'old_other.module'): other_module}
-    piece_to_name = name_resources(known_names, {location: module})
-    assert piece_to_name == {
-        module: (*location, 'module_1.module'),
-        other_module: (*location, 'other.module'),
+    namer = resource_namer(known_names, {location: [module]})
+    assert namer.name_location(location) == {
+        'module_1.module': module,
+        'other.module': other_module,
         }
 
 
-def test_element_of_other_location(mosaic, name_resources):
+def test_element_of_other_location(mosaic, resource_namer):
     module_1 = _python_module(mosaic, 'module_1')
     module_2 = _python_module(mosaic, 'module_2', imports=[('code.module_1', module_1)])
     # Referring module goes first, element still gets its own location.
     resource_locations = {
-        ('proj', ('module_2',)): module_2,
-        ('proj', ('module_1',)): module_1,
+        ('proj', ('module_2',)): [module_2],
+        ('proj', ('module_1',)): [module_1],
         }
-    piece_to_name = name_resources({}, resource_locations)
-    assert piece_to_name == {
-        module_1: ('proj', ('module_1',), 'module_1.module'),
-        module_2: ('proj', ('module_2',), 'module_2.module'),
-        }
+    namer = resource_namer({}, resource_locations)
+    location = ('proj', ('module_2',))
+    assert namer.name_location(location) == {'module_2.module': module_2}
+    assert namer.name_of(module_1, location) == ('proj', ('module_1',), 'module_1.module')
 
 
-def test_name_clash(mosaic, name_resources):
+def test_shared_children_and_equal_roots(mosaic, resource_namer):
+    child = _python_module(mosaic, 'shared')
+    cls = attribute_t(mosaic.put(child), 'Class')
+    method = attribute_t(mosaic.put(cls), 'method')
+    other = attribute_t(mosaic.put(cls), 'other')
+    a = ('proj', ('a',))
+    b = ('proj', ('b',))
+    c = ('proj', ('c',))
+    consumer = _python_module(mosaic, 'c', [('code.method', method)])
+    namer = resource_namer({}, {b: [method, other], c: [consumer], a: [method, method]})
+    assert namer.name_location(b) == {
+        'shared.module': child,
+        'shared.Class.attr': cls,
+        'shared.Class.method.attr': method,
+        'shared.Class.other.attr': other,
+        }
+    assert namer.name_location(a) == {
+        'shared.module': child,
+        'shared.Class.attr': cls,
+        'shared.Class.method.attr': method,
+        }
+    assert namer.name_location(c) == {'c.module': consumer}
+    assert namer.name_of(method, c) == (*a, 'shared.Class.method.attr')
+
+
+def test_visible_manual_name(mosaic, resource_namer):
+    child = _python_module(mosaic, 'shared')
+    attr = attribute_t(mosaic.put(child), 'attr')
+    location = ('proj', ('a',))
+    known = {
+        ('absent', ('first',), 'wrong.module'): child,
+        ('base', ('visible',), 'custom.module'): child,
+        }
+    namer = resource_namer(known, {location: [attr], ('absent', ('other',)): [child]})
+    assert namer.name_of(child, location) == ('base', ('visible',), 'custom.module')
+    assert namer.name_location(location) == {'custom.attr.attr': attr}
+
+
+def test_name_clash(mosaic, resource_namer):
     module_1 = _python_module(mosaic, 'same')
     module_2 = python_module_t(module_name='same', source='# Other\n', imports=imports_t(pyobj=(), raw=()))
     module = _python_module(mosaic, 'module', imports=[('code.a', module_1), ('code.b', module_2)])
+    location = ('proj', ('module',))
+    namer = resource_namer({}, {location: [module]})
     with pytest.raises(RuntimeError) as excinfo:
-        name_resources({}, {('proj', ('module',)): module})
+        namer.name_location(location)
     assert 'proj:module:same.module is derived for two pieces' in str(excinfo.value)
 
 
-def test_unknown_type(mosaic, name_resources):
+def test_unknown_type(mosaic, resource_namer):
+    location = ('proj', ('module',))
+    namer = resource_namer({}, {location: [import_rec_t('code.x', mosaic.put('x'))]})
     with pytest.raises(ConfigKeyError):
-        name_resources({}, {('proj', ('module',)): import_rec_t('code.x', mosaic.put('x'))})
+        namer.name_location(location)

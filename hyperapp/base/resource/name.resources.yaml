@@ -42,31 +42,31 @@ definitions:
       args:
         system_code_registry_factory: :system/code_registry:system_code_registry_factory.service
 
-  name_resources.attr:
+  ResourceNamer.attr:
     type: builtin:type:attribute
     value:
       object: name.module
-      attr_name: name_resources
+      attr_name: ResourceNamer
 
-  name_resources.service.t:
+  resource_namer.service.t:
     type: builtin:type:record_mt
     value:
-      name: name_resources
+      name: resource_namer
       base: null
       fields: {}
 
-  name_resources.service:
-    type: name_resources.service.t
+  resource_namer.service:
+    type: resource_namer.service.t
     value: {}
 
-  name_resources.service-actor:
+  resource_namer.service-actor:
     type: :system/system.t:service_actor
     value:
-      fn: name_resources.attr
+      fn: ResourceNamer.attr
       adapters:
-      - name_resources.service-args-adapter
+      - resource_namer.service-args-adapter
 
-  name_resources.service-args-adapter:
+  resource_namer.service-args-adapter:
     type: :system/adapter.t:service_args_adapter
     value:
       args:

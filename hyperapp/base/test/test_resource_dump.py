@@ -25,8 +25,8 @@ def pyobj_creg(module):
 
 
 @pytest.fixture
-def dump_resource_modules(module):
-    return module.resource_dump.dump_resource_modules
+def dump_resource_module(module):
+    return module.resource_dump.dump_resource_module
 
 
 def _python_module(mosaic, name, imports=()):
@@ -40,7 +40,7 @@ def _python_module(mosaic, name, imports=()):
         )
 
 
-def test_refs(mosaic, pyobj_creg, dump_resource_modules):
+def test_refs(mosaic, pyobj_creg, dump_resource_module):
     sibling = _python_module(mosaic, 'sibling')
     nested = _python_module(mosaic, 'nested')
     other_dir = _python_module(mosaic, 'other_dir')
@@ -54,7 +54,6 @@ def test_refs(mosaic, pyobj_creg, dump_resource_modules):
     location = ('proj', ('dir', 'module_1'))
     piece_to_name = {
         pyobj_creg.actor_to_piece(python_module_t): ('builtin', ('type',), 'python_module'),
-        module: (*location, 'module_1.module'),
         sibling: ('proj', ('dir', 'sibling'), 'sibling.module'),
         nested: ('proj', ('dir', 'sub', 'nested'), 'nested.module'),
         other_dir: ('proj', ('other', 'other_dir'), 'other_dir.module'),
@@ -63,23 +62,26 @@ def test_refs(mosaic, pyobj_creg, dump_resource_modules):
     projects = {
         'proj': SimpleNamespace(imports={'base': 'base_project'}),
         }
-    location_to_text = dump_resource_modules(projects, piece_to_name, {location})
+    def name_of(piece, import_name):
+        return piece_to_name[piece]
+    text = dump_resource_module(projects, location, {'module_1.module': module}, name_of)
     expected_path = TEST_DIR / 'resource_dump.resources.expected.yaml'
-    assert location_to_text == {location: expected_path.read_text()}
+    assert text == expected_path.read_text()
 
 
-def test_not_imported_project(mosaic, pyobj_creg, dump_resource_modules):
+def test_not_imported_project(mosaic, pyobj_creg, dump_resource_module):
     other_project = _python_module(mosaic, 'other_project')
     module = _python_module(mosaic, 'module_1', imports=[('code.other_project', other_project)])
     location = ('proj', ('module_1',))
     piece_to_name = {
         pyobj_creg.actor_to_piece(python_module_t): ('builtin', ('type',), 'python_module'),
-        module: (*location, 'module_1.module'),
         other_project: ('base_project', ('lib',), 'other_project.module'),
         }
     projects = {
         'proj': SimpleNamespace(imports={}),
         }
+    def name_of(piece, import_name):
+        return piece_to_name[piece]
     with pytest.raises(RuntimeError) as excinfo:
-        dump_resource_modules(projects, piece_to_name, {location})
+        dump_resource_module(projects, location, {'module_1.module': module}, name_of)
     assert "Project 'base_project' is not imported" in str(excinfo.value)

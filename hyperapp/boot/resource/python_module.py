@@ -74,17 +74,18 @@ class PythonModuleResourceType:
         return (piece, sources)
 
     def reverse_resolve(self, resource, resolver, resource_dir):
+        # Two bindings can have the same content ref but different providers.
         pyobj_imports = tuple(
             import_rec_def_t(
                 full_name=rec.full_name,
-                resource=resolver(rec.resource),
+                resource=resolver(rec.resource, import_name=rec.full_name),
                 )
             for rec in resource.imports.pyobj
             )
         raw_imports = tuple(
             import_rec_def_t(
                 full_name=rec.full_name,
-                resource=resolver(rec.resource),
+                resource=resolver(rec.resource, import_name=rec.full_name),
                 )
             for rec in resource.imports.raw
             )

@@ -27,17 +27,14 @@ class ProjectTarget(_AggregateTarget):
 
     def __init__(self, targets, project_name):
         super().__init__(targets)
+        self.project_name = project_name
         self.name = f'project/{project_name}'
         self.deps = set()
-        self._path_to_resource_tgt = {}
+        self.resource_targets = {}
 
     def add_resource_tgt(self, path, tgt):
-        self._path_to_resource_tgt[path] = tgt
+        self.resource_targets[path.location] = tgt
 
     @property
-    def resources(self):
-        return {
-            path: tgt.result
-            for path, tgt
-            in self._path_to_resource_tgt.items()
-            }
+    def resource_roots(self):
+        return {loc: tgt.resource_roots for loc, tgt in self.resource_targets.items()}

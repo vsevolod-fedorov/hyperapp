@@ -1,0 +1,14 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  use.module:
+    type: builtin:type:python_module
+    value:
+      module_name: use
+      file_name: use.dyn.py
+      imports:
+        pyobj:
+          code.lib.shared: lib:shared:shared.module
+          code.other.shared: other:shared:shared.module
+        raw: {}

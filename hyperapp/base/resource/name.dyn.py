@@ -7,72 +7,75 @@ def resource_name_creg(config, system_code_registry_factory):
     return system_code_registry_factory('resource_name_creg', config)
 
 
-class _Namer:
+# known_names: (project, path, name) -> loaded piece.
+class ResourceNamer:
 
-    def __init__(self, resource_name_creg, pick_refs, known_names, resource_locations):
+    def __init__(self, resource_name_creg, pick_refs, projects, known_names, roots):
         self._resource_name_creg = resource_name_creg
         self._pick_refs = pick_refs
-        self._piece_to_known_name = {}
-        # A piece may be defined under several names; any one of them will do.
-        for name_tuple, piece in known_names.items():
-            project_name, path, name = name_tuple
-            if (project_name, path) in resource_locations:
-                continue  # That resource file is to be replaced, along with all its names.
-            self._piece_to_known_name.setdefault(piece, name_tuple)
-        self._piece_to_location = {
-            piece: location
-            for location, piece in resource_locations.items()
-            }
-        self._piece_to_name = {}
-        self._name_to_piece = {}
+        self._projects = projects  # project name -> workspace project
+        self._roots = roots  # (project, path) -> pieces explicitly requested in that file
+        self._known = {}  # project -> piece -> (project, path, name) from a loaded file
+        self._locations = {}  # project -> piece -> first explicit root location (project, path)
+        self._derived = {}  # ((project, path), piece) -> (project, path, derived name)
+        for name, piece in sorted(known_names.items()):
+            if name[:2] not in roots:
+                self._known.setdefault(name[0], {}).setdefault(piece, name)
+        for location, pieces in sorted(roots.items()):
+            for piece in pieces:
+                self._locations.setdefault(location[0], {}).setdefault(piece, location)
 
-    def name_all(self):
-        for piece, location in self._piece_to_location.items():
-            self._name(piece, location)
-        return {**self._piece_to_known_name, **self._piece_to_name}
+    def _visible(self, project):
+        yield project
+        yield 'builtin'
+        yield from sorted(set(self._projects[project].imports.values()))
 
-    def _name(self, piece, referrer_location):
-        try:
-            return self._piece_to_name[piece]
-        except KeyError:
-            pass
-        # A piece placed into a resource file is always (re)named there,
-        # even if loaded under some name: it replaces what was loaded from that file.
-        try:
-            location = self._piece_to_location[piece]
-        except KeyError:
-            try:
-                return self._piece_to_known_name[piece]
-            except KeyError:
-                pass
-            # An unnamed element goes to the same resource file as the piece referring it.
-            location = referrer_location
-        project_name, path = location
-        # Name all elements, not only those the derived name depends on.
-        for ref in self._pick_refs(piece):
-            self._name(web.summon(ref), location)
-        base_name = self._resource_name_creg.animate(piece, self._name_of_fn(location))
-        name_tuple = (project_name, path, base_name)
-        # No numbered suffixes to disambiguate: a clash means an actor should derive a more specific name.
-        other_piece = self._name_to_piece.setdefault(name_tuple, piece)
-        if other_piece != piece:
-            raise RuntimeError(
-                f"Name {project_name}:{'/'.join(path)}:{base_name} is derived for two pieces:"
-                f" {other_piece!r} and {piece!r}")
-        self._piece_to_name[piece] = name_tuple
-        return name_tuple
+    # A root always belongs at its requested location. For other references prefer
+    # an existing name in the nearest visible project, then its first explicit root.
+    def name_of(self, piece, location):
+        if piece not in self._roots[location]:
+            for project in self._visible(location[0]):
+                known = self._known.get(project, {}).get(piece)
+                if known:
+                    return known
+                owner = self._locations.get(project, {}).get(piece)
+                if owner:
+                    location = owner
+                    break
 
-    def _name_of_fn(self, location):
-        def name_of(piece):
-            _, _, base_name = self._name(piece, location)
-            return base_name
-        return name_of
+        return self._derived_name(piece, location)
 
+    # A foreign root's derived name depends on names visible to its owner.
+    def _derived_name(self, piece, location):
+        key = (location, piece)
+        if key not in self._derived:
+            def child_name(child):
+                return self.name_of(child, location)[2]
+            name = self._resource_name_creg.animate(piece, child_name)
+            self._derived[key] = (*location, name)
+        return self._derived[key]
 
-# Give names to resources placed into resource files, and to their unnamed elements.
-# known_names: (project_name, path, name) -> piece, as returned by resource loader.
-# resource_locations: (project_name, path) -> piece, a resource file and its main piece.
-# Returns piece -> (project_name, path, name), for known and newly named pieces.
-def name_resources(resource_name_creg, pick_refs, known_names, resource_locations):
-    namer = _Namer(resource_name_creg, pick_refs, known_names, resource_locations)
-    return namer.name_all()
+    # Only definitions belong in the file. References (including types) are
+    # looked up individually by the dumper, without copying the loaded registry.
+    def name_location(self, location):
+        definitions = {}
+
+        def visit(piece):
+            project, path, name = self.name_of(piece, location)
+            if (project, path) != location:
+                return
+            if name in definitions:
+                other = definitions[name]
+                if other == piece:
+                    return
+                raise RuntimeError(
+                    f"Name {project}:{'/'.join(path)}:{name} is derived for two pieces:"
+                    f" {other!r} and {piece!r}")
+            definitions[name] = piece
+            # Traverse all children, even those not needed to derive the name.
+            for ref in self._pick_refs(piece):
+                visit(web.summon(ref))
+
+        for root in self._roots[location]:
+            visit(root)
+        return definitions

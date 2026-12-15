@@ -1,0 +1,15 @@
+projects:
+  left:
+    path: left
+    local_name: left
+    imports: {}
+  right:
+    path: right
+    local_name: right
+    imports: {}
+  consumer:
+    path: consumer
+    local_name: consumer
+    imports:
+      other: left
+      lib: right

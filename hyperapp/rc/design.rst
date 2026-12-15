@@ -458,24 +458,40 @@ If a test accesses a declared subject through ordinary ``code``, it fails with a
 diagnostic. A successful run that merely reads the second import fails the same check
 (``mixed_module_imports``).
 
-Planned resource generation, services and actors
-++++++++++++++++++++++++++++++++++++++++++++++++
+Resource output
++++++++++++++++
+
+``CompiledModuleTarget.result`` remains the Python module used for imports. After jobs finish,
+``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``.
+
+Code imports keep their resolved provider Path per Python binding until the file is dumped.
+Two imports of identical modules can therefore name different providers in the same file
+(`equal_roots <test/resources/equal_roots/>`_). The dumper uses the referrer's project aliases.
+
+``ResourceNamer`` in ``base/resource/name.dyn.py`` indexes explicit placements before following
+references. ``name_location`` returns just the local definitions; the dumper looks up references
+and their types on demand. Equal pieces can be explicit roots in several files, but are defined
+only once per file. A local root wins even over a loaded name. References without a specific
+provider search the current project, builtins and directly imported projects in sorted order.
+Within a project a loaded name wins, then an explicit root, with ties broken by path and name.
+Loaded names at replaced locations are discarded before this search.
+
+An otherwise unnamed child is defined in each file needing it. Sharing one arbitrary placement
+would make visibility depend on traversal order and could introduce new project dependencies.
+Derive names through ``resource_name_creg`` in the defining file's context, including for nested
+attributes. Follow every reference, even if the naming actor doesn't use it
+(``base/test/test_resource_name.py``).
+
+Planned services and actors
++++++++++++++++++++++++++++
 
 The following contracts apply to the remaining migration stages. The behavioral reference for services
 and actors is ``132c95d88``; they will use this compiler's targets, job subsystem and runtime resource
 formats. Project ownership applies to these stages too: consumers can use a published provider, but
 discoveries in their tests cannot change what it publishes.
 
-Resource output
-~~~~~~~~~~~~~~~
-
-Keep the module's importable code separate from its output roots. Dump every constructor-produced root,
-even when no other resource references it, and its referenced children. Reuse the resource naming
-registry; add naming context only where a piece cannot determine a unique name. Preserve manual names
-and configuration, replace the previous generation at compiler-owned locations, and report collisions.
 A compiler-owned configuration may have no source file; this does not make arbitrary orphaned generated
-files valid. Multiple roots, nested attributes and service ``record_mt`` pieces must round-trip with
-byte-identical YAML on a second compile.
+files valid.
 
 Services and configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

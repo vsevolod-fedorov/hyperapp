@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  shared.module:
+    type: builtin:type:python_module
+    value:
+      module_name: shared
+      file_name: shared.dyn.py
+      imports:
+        pyobj: {}
+        raw: {}

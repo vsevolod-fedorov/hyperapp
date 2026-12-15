@@ -56,5 +56,5 @@ definitions:
         message_creg: base:transport/registries:message_creg.service
         selectors: base:transport/selectors:selectors.service
         job_pool: job_pool:job_pool.service
-        name_resources: base:resource/name:name_resources.service
-        dump_resource_modules: base:resource/dump:dump_resource_modules.service
+        resource_namer: base:resource/name:resource_namer.service
+        dump_resource_module: base:resource/dump:dump_resource_module.service

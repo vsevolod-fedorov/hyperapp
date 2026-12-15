@@ -53,8 +53,8 @@ def compile_resources(
         message_creg,
         selectors,
         job_pool,
-        name_resources,
-        dump_resource_modules,
+        resource_namer,
+        dump_resource_module,
         projects,
         project_to_tree,
         worker_count,
@@ -79,7 +79,7 @@ def compile_resources(
             count=worker_count, timeout_sec=5, start_timeout_sec=5) as workers:
         log.info("workers are running: %s", workers.peers)
         result = _compile(
-            transport, selectors, job_pool, name_resources, dump_resource_modules,
+            transport, selectors, job_pool, resource_namer, dump_resource_module,
             master_identity, workers, projects, project_to_tree, modules)
     log.info("workers are finished")
     return result
@@ -125,7 +125,7 @@ def _create_targets(modules, targets, resources):
 def _create_manual_target(module, targets, resources):
     path = module.path
     try:
-        piece = resources[path.project, path.path, f'{path.path[-1]}.module']
+        piece = resources[path.module_resource_name]
     except KeyError:
         return
     module.module_tgt = ManualModuleTarget(path, piece)
@@ -164,37 +164,49 @@ def _log_targets(targets):
             log.info("  dep %s: %s", dep.name, _target_state(dep))
 
 
-def _log_projects(project_tgts):
-    for tgt in project_tgts:
-        log.info("Project %s: %s", tgt.name, _target_state(tgt))
-        if tgt.state != TargetState.RESOLVED:
-            continue
-        for path, piece in sorted(tgt.resources.items(), key=lambda item: str(item[0])):
-            log.info("  resource %s: %s %s", path, mosaic.put(piece), piece)
+class _ResourceOutput:
 
+    def __init__(self, resource_namer, dump_resource_module, projects, resources, project_tgts):
+        self._projects = projects
+        self._dump_resource_module = dump_resource_module
+        self._owners = {tgt.project_name: tgt for tgt in project_tgts if tgt.state == TargetState.RESOLVED}
+        self._roots = {}
+        for tgt in self._owners.values():
+            self._roots.update(tgt.resource_roots)
+        self._namer = resource_namer(projects, resources, self._roots)
 
-def _resource_locations(project_tgts):
-    return {
-        (path.project, path.path): piece
-        for tgt in project_tgts
-        if tgt.state == TargetState.RESOLVED
-        for path, piece in tgt.resources.items()
-        }
+    def build(self):
+        return {
+            project: self._dump_resource_files(tgt)
+            for project, tgt in self._owners.items() if tgt.resource_targets
+            }
 
+    def _dump_resource_files(self, tgt):
+        tree = {}
+        for location, module in sorted(tgt.resource_targets.items()):
+            _, path = location
+            file_path = (*path[:-1], path[-1] + RESOURCES_EXT)
+            tree[file_path] = self._dump_resource_file(location, module.module_imports)
+        return tree
 
-def _log_names(piece_to_name, resource_locations):
-    for piece, (project_name, path, name) in sorted(piece_to_name.items(), key=lambda item: item[1]):
-        if (project_name, path) in resource_locations:
-            log.info("Named %s:%s:%s: %s %s", project_name, '/'.join(path), name, mosaic.put(piece), piece)
+    def _dump_resource_file(self, location, module_imports):
+        project, path = location
+        definitions = self._namer.name_location(location)
 
+        def name_of(piece, import_name):
+            provider = module_imports.get(import_name)
+            if provider is None:
+                name = self._namer.name_of(piece, location)
+            elif provider.location in self._roots:
+                name = self._namer.name_of(piece, provider.location)
+            else:
+                name = provider.module_resource_name
+            return name
 
-def _resource_tree(dump_resource_modules, projects, piece_to_name, resource_locations):
-    location_to_text = dump_resource_modules(projects, piece_to_name, resource_locations)
-    project_to_tree = defaultdict(dict)
-    for (project_name, path), text in sorted(location_to_text.items()):
-        file_path = (*path[:-1], path[-1] + RESOURCES_EXT)
-        project_to_tree[project_name][file_path] = f'{AUTO_GEN_LINE}\n\n{text}'.encode()
-    return dict(project_to_tree)
+        for name, piece in sorted(definitions.items()):
+            log.info("Named %s:%s:%s: %s %s", project, '/'.join(path), name, mosaic.put(piece), piece)
+        text = self._dump_resource_module(self._projects, location, definitions, name_of)
+        return f'{AUTO_GEN_LINE}\n\n{text}'.encode()
 
 
 # Test modules know why tests got into a cycle.
@@ -223,7 +235,7 @@ def _target_errors(targets, cycles):
 
 
 def _compile(
-        transport, selectors, job_pool, name_resources, dump_resource_modules,
+        transport, selectors, job_pool, resource_namer, dump_resource_module,
         master_identity, workers, projects, project_to_tree, modules):
     resources, sources = load_resources(projects, project_to_tree)
     log.info("loaded %d resources, %d sources", len(resources), len(sources))
@@ -234,15 +246,12 @@ def _compile(
     log.info("%d targets", len(targets))
     _run(transport, selectors, job_pool, master_identity, workers, targets, targets.all_tgt)
     _log_targets(targets)
-    _log_projects(targets.project_tgts)
-    resource_locations = _resource_locations(targets.project_tgts)
     target_states = {tgt.name: tgt.state for tgt in targets}
     cycles = [([tgt.name for tgt in cycle], _cycle_hint(cycle)) for cycle in targets.cycles]
     errors = _target_errors(targets, cycles)
-    piece_to_name = name_resources(resources, resource_locations)
-    _log_names(piece_to_name, resource_locations)
+    output = _ResourceOutput(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
     return CompileResult(
-        resource_tree=_resource_tree(dump_resource_modules, projects, piece_to_name, resource_locations),
+        resource_tree=output.build(),
         target_states=target_states,
         errors=errors,
         cycles=cycles,

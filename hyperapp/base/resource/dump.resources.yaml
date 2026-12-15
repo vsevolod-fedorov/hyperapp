@@ -13,25 +13,25 @@ definitions:
           services.web: builtin:service:web
         raw: {}
 
-  dump_resource_modules.attr:
+  dump_resource_module.attr:
     type: builtin:type:attribute
     value:
       object: dump.module
-      attr_name: dump_resource_modules
+      attr_name: dump_resource_module
 
-  dump_resource_modules.service.t:
+  dump_resource_module.service.t:
     type: builtin:type:record_mt
     value:
-      name: dump_resource_modules
+      name: dump_resource_module
       base: null
       fields: {}
 
-  dump_resource_modules.service:
-    type: dump_resource_modules.service.t
+  dump_resource_module.service:
+    type: dump_resource_module.service.t
     value: {}
 
-  dump_resource_modules.service-actor:
+  dump_resource_module.service-actor:
     type: :system/system.t:service_actor
     value:
-      fn: dump_resource_modules.attr
+      fn: dump_resource_module.attr
       adapters: []

@@ -1,6 +1,6 @@
 from . import htypes
 from .code.code_req import TestedCodeReq
-from .code.import_dep import import_deps_error
+from .code.import_dep import ModuleImportDep, import_deps_error
 from .code.target.import_target import ImportRequirementsError
 from .code.target.state import TargetState
 
@@ -64,6 +64,18 @@ class CompiledModuleTarget:
     @property
     def constructors(self):
         return self._targets.constructors.for_path(self._path)
+
+    @property
+    def resource_roots(self):
+        return (self.result,)
+
+    # A content ref alone cannot distinguish imports of identical modules.
+    @property
+    def module_imports(self):
+        return {
+            '.'.join(dep.import_path): dep.module.path
+            for dep in self._import_deps if isinstance(dep, ModuleImportDep)
+            }
 
     def add_import_req(self, req):
         self._import_deps.add(req.resolve(self._targets))

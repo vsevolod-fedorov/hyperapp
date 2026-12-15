@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 import yaml
 
 from .services import (
@@ -38,42 +36,28 @@ def _name_ref(projects, location, name_tuple):
     return f':{_path_str(target_path)}:{name}'
 
 
-def _definition(projects, piece_to_name, location, piece):
+def _definition(projects, location, name_of, piece):
 
-    def resolver(ref):
-        return _name_ref(projects, location, piece_to_name[web.summon(ref)])
+    def resolver(ref, *, import_name=None):
+        return _name_ref(projects, location, name_of(web.summon(ref), import_name))
 
     t = deduce_t(piece)
     resource_type = resource_type_producer(t)
     definition = resource_type.reverse_resolve(piece, resolver, None)
-    type_name = piece_to_name[pyobj_creg.actor_to_piece(t)]
+    type_name = name_of(pyobj_creg.actor_to_piece(t), None)
     return {
         'type': _name_ref(projects, location, type_name),
         'value': resource_type.to_dict(definition),
         }
 
 
-def _module_text(projects, piece_to_name, location, name_to_piece):
+# definitions: local name -> piece. name_of(piece, import_name) returns the
+# qualified name of a reference, with the binding for a Python import if any.
+def dump_resource_module(projects, location, definitions, name_of):
     blocks = []
-    for name, piece in sorted(name_to_piece.items()):
-        data = {name: _definition(projects, piece_to_name, location, piece)}
+    for name, piece in sorted(definitions.items()):
+        data = {name: _definition(projects, location, name_of, piece)}
         text = yaml.dump(data, sort_keys=False)
         blocks.append(''.join(f'  {line}' for line in text.splitlines(keepends=True)))
     # Blank lines between definitions, like in manually written files.
     return 'definitions:\n\n' + '\n'.join(blocks)
-
-
-# Make resource module (.resources.yaml) texts.
-# projects: project name -> workspace project, for its imports.
-# piece_to_name: piece -> (project_name, path, name), for written pieces and all pieces they refer to.
-# locations: (project_name, path) for resource files to make; each gets all pieces named there.
-# Returns (project_name, path) -> text.
-def dump_resource_modules(projects, piece_to_name, locations):
-    location_to_name_to_piece = defaultdict(dict)
-    for piece, (project_name, path, name) in piece_to_name.items():
-        if (project_name, path) in locations:
-            location_to_name_to_piece[project_name, path][name] = piece
-    return {
-        location: _module_text(projects, piece_to_name, location, location_to_name_to_piece[location])
-        for location in locations
-        }
