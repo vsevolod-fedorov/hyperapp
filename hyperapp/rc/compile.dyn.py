@@ -143,12 +143,6 @@ def _run(transport, selectors, job_pool, master_identity, workers, targets, goal
                 log.warning("Timed out waiting for job results")
                 break
         log.info("%d import jobs are finished", len(job_pool.completed))
-    log.info(
-        "%d/%d targets resolved, %d failed",
-        sum(1 for t in targets if t.state == TargetState.RESOLVED),
-        len(targets),
-        sum(1 for t in targets if t.state == TargetState.FAILED),
-        )
 
 
 def _target_state(tgt):
@@ -156,6 +150,12 @@ def _target_state(tgt):
 
 
 def _log_targets(targets):
+    log.info(
+        "%d/%d targets resolved, %d failed",
+        sum(1 for t in targets if t.state == TargetState.RESOLVED),
+        len(targets),
+        sum(1 for t in targets if t.state == TargetState.FAILED),
+        )
     for tgt in sorted(targets, key=lambda t: t.name):
         log.info("Target %s: %s", tgt.name, _target_state(tgt))
         if tgt.state == TargetState.RESOLVED and tgt.result:
@@ -169,17 +169,24 @@ class _ResourceOutput:
     def __init__(self, resource_namer, dump_resource_module, projects, resources, project_tgts):
         self._projects = projects
         self._dump_resource_module = dump_resource_module
-        self._owners = {tgt.project_name: tgt for tgt in project_tgts if tgt.state == TargetState.RESOLVED}
+        self._owners = {tgt.project_name: tgt for tgt in project_tgts}
         self._roots = {}
-        for tgt in self._owners.values():
+        for tgt in project_tgts:
             self._roots.update(tgt.resource_roots)
         self._namer = resource_namer(projects, resources, self._roots)
+        self._dependencies = defaultdict(set)
 
     def build(self):
-        return {
-            project: self._dump_resource_files(tgt)
-            for project, tgt in self._owners.items() if tgt.resource_targets
-            }
+        output = {}
+        for project, tgt in self._owners.items():
+            if not tgt.resource_targets or tgt.state != TargetState.RESOLVED:
+                continue
+            try:
+                output[project] = self._dump_resource_files(tgt)
+            except Exception as x:
+                tgt.output_failed(x)
+        failed = self._propagate_output_failures()
+        return {project: tree for project, tree in output.items() if project not in failed}
 
     def _dump_resource_files(self, tgt):
         tree = {}
@@ -193,6 +200,8 @@ class _ResourceOutput:
         project, path = location
         definitions = self._namer.name_location(location)
 
+        # Count only references actually written. An equal piece in another
+        # project must neither redirect a code import nor block publication.
         def name_of(piece, import_name):
             provider = module_imports.get(import_name)
             if provider is None:
@@ -201,12 +210,26 @@ class _ResourceOutput:
                 name = self._namer.name_of(piece, provider.location)
             else:
                 name = provider.module_resource_name
+            if name[0] != project and name[:2] in self._roots:
+                self._dependencies[project].add(name[0])
             return name
 
         for name, piece in sorted(definitions.items()):
             log.info("Named %s:%s:%s: %s %s", project, '/'.join(path), name, mosaic.put(piece), piece)
         text = self._dump_resource_module(self._projects, location, definitions, name_of)
         return f'{AUTO_GEN_LINE}\n\n{text}'.encode()
+
+    # A withheld file can invalidate an entire chain of otherwise successful projects.
+    def _propagate_output_failures(self):
+        failed = {project for project, tgt in self._owners.items() if tgt.state != TargetState.RESOLVED}
+        while True:
+            blocked = {project for project, deps in self._dependencies.items() if deps & failed} - failed
+            if not blocked:
+                return failed
+            for project in sorted(blocked):
+                missing = sorted(self._dependencies[project] & failed)
+                self._owners[project].output_failed(RuntimeError(f"Unavailable generated resources from {missing}"))
+            failed.update(blocked)
 
 
 # Test modules know why tests got into a cycle.
@@ -245,13 +268,14 @@ def _compile(
     log.info("%d modules, %d dynamic", len(modules), dynamic_count)
     log.info("%d targets", len(targets))
     _run(transport, selectors, job_pool, master_identity, workers, targets, targets.all_tgt)
+    output = _ResourceOutput(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
+    resource_tree = output.build()
     _log_targets(targets)
     target_states = {tgt.name: tgt.state for tgt in targets}
     cycles = [([tgt.name for tgt in cycle], _cycle_hint(cycle)) for cycle in targets.cycles]
     errors = _target_errors(targets, cycles)
-    output = _ResourceOutput(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
     return CompileResult(
-        resource_tree=output.build(),
+        resource_tree=resource_tree,
         target_states=target_states,
         errors=errors,
         cycles=cycles,

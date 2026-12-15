@@ -194,14 +194,14 @@ def project_graph(worker):
     targets = compiler.TargetSet(workspace.projects, modules, {})
     compiler._create_targets(modules, targets, {})
     return SimpleNamespace(
-        modules={module.path.path[-1]: module for module in modules}, targets=targets,
+        modules={str(module.path): module for module in modules}, targets=targets,
         requirements=worker.pyobj('rc:code_req:code_req.module'),
         )
 
 
 def _finish_library_imports(project_graph, worker):
-    subject = project_graph.modules['subject']
-    local = project_graph.modules['subject.tests']
+    subject = project_graph.modules['library:subject']
+    local = project_graph.modules['library:subject.tests']
     _finish_import(subject)
     assert subject.module_tgt is None
     req = project_graph.requirements.TestedCodeReq(local.path, ('tested', 'code'), ('tested', 'code', 'subject'))
@@ -217,8 +217,9 @@ def _pass_test(test):
 
 
 def test_foreign_test_waits_for_finished_subject(project_graph, worker):
-    checks = project_graph.modules['consumer.tests']
-    subject = project_graph.modules['subject']
+    _finish_import(project_graph.modules['sample:helper'])
+    checks = project_graph.modules['sample:consumer.tests']
+    subject = project_graph.modules['library:subject']
     req = project_graph.requirements.TestedCodeReq(checks.path, ('tested', 'code'), ('tested', 'code', 'lib', 'subject'))
     checks.import_tgt.job_started()
     checks.import_tgt.process_incomplete_job_result([req], (), req)
@@ -238,7 +239,7 @@ def test_foreign_test_waits_for_finished_subject(project_graph, worker):
 
 def test_provider_finishes_before_foreign_classification(project_graph, worker):
     _pass_test(_finish_library_imports(project_graph, worker))
-    assert project_graph.modules['consumer.tests'].module_tgt is None
+    assert project_graph.modules['sample:consumer.tests'].module_tgt is None
     assert project_graph.targets['project/library'].state.name == 'RESOLVED'
 
 

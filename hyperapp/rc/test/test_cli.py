@@ -14,5 +14,6 @@ def test_failed_build_exits_nonzero_after_writing_available_resources(tmp_path):
         str(workspace / 'workspace.yaml'), '--workers', '1',
         ], cwd=HYPERAPP_DIR.parent, capture_output=True, text=True)
     assert result.returncode == 1, (result.stderr, result.stdout[-2000:])
+    assert not (workspace / 'downstream/use.resources.yaml').exists()
     assert (workspace / 'library/subject.resources.yaml').read_bytes() == (
         workspace / 'library/subject.resources.expected.yaml').read_bytes()

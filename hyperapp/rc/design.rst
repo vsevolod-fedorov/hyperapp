@@ -353,8 +353,8 @@ command-line target selection.
 Each new target joins its owning project when registered. These membership edges propagate status
 upward; a module does not wait for its entire project to finish. For example, a failed consumer
 test fails the consumer's project and ``all``, but the library's project can still resolve and emit
-its resources. RC writes the resource tree of each resolved project. A failed aggregate has no error
-of its own, and RC continues scheduling its other dependencies so independent projects can finish.
+its resources. RC writes the resource tree of each resolved project. An aggregate failed by dependency
+has no error of its own. RC continues scheduling its other dependencies so independent projects can finish.
 
 States are got from deps, by target set (``target/set.dyn.py``). A dependency cycle fails all its members.
 RC logs the cycle once and includes the same message, with its hint if any, in each member's
@@ -462,11 +462,20 @@ Resource output
 +++++++++++++++
 
 ``CompiledModuleTarget.result`` remains the Python module used for imports. After jobs finish,
-``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``.
+``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``. Naming and dumping
+run before the final target states are reported. A name clash fails the owning project and ``all``,
+giving the full name and both pieces. RC withholds that project's files and any output referring
+to those withheld files. Independent projects still publish their files.
+Even when another target fails the project before naming, a completed module retains its location:
+an importer must not copy that module into its own file, where the source would be missing.
 
 Code imports keep their resolved provider Path per Python binding until the file is dumped.
 Two imports of identical modules can therefore name different providers in the same file
 (`equal_roots <test/resources/equal_roots/>`_). The dumper uses the referrer's project aliases.
+Only references actually written to generated files propagate output failures. In
+`classification_projects <test/resources/classification_projects/>`_, ``downstream`` imports
+``sample``'s helper and cannot publish after ``sample`` fails a test. ``independent`` sees the
+same two projects but imports the identical helper from ``tools``, so it still publishes.
 
 ``ResourceNamer`` in ``base/resource/name.dyn.py`` indexes explicit placements before following
 references. ``name_location`` returns just the local definitions; the dumper looks up references

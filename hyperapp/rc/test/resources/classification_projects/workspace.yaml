@@ -8,3 +8,19 @@ projects:
     path: library
     local_name: library
     imports: {}
+  downstream:
+    path: downstream
+    local_name: downstream
+    imports:
+      sample: sample
+      tools: tools
+  tools:
+    path: tools
+    local_name: tools
+    imports: {}
+  independent:
+    path: independent
+    local_name: independent
+    imports:
+      sample: sample
+      tools: tools

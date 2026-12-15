@@ -310,6 +310,10 @@ def test_test_module_imports_are_rejected(worker_count):
 @pytest.mark.parametrize('worker_count', [1, 4])
 def test_module_classification_across_projects(worker_count):
     states = {
+        'module/compiled/sample/helper': 'resolved',
+        'module/compiled/downstream/use': 'resolved',
+        'project/downstream': 'failed',
+        'project/independent': 'resolved',
         'module/compiled/library/subject': 'resolved',
         'project/library': 'resolved',
         'project/sample': 'failed',
@@ -319,7 +323,10 @@ def test_module_classification_across_projects(worker_count):
         'test/sample/consumer.tests/test_ok': 'resolved',
         'test/sample/consumer.tests/test_consumer_needs_web': 'failed',
         }
-    errors = {'test/sample/consumer.tests/test_consumer_needs_web/0': 'consumer expected web'}
+    errors = {
+        'test/sample/consumer.tests/test_consumer_needs_web/0': 'consumer expected web',
+        'project/downstream': "Unavailable generated resources from ['sample']",
+        }
     _compile_and_check('classification_projects', states, errors, worker_count=worker_count)
 
 
