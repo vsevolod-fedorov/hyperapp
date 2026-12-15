@@ -75,19 +75,6 @@ def test_elements(mosaic, resource_namer):
         }
 
 
-def test_known_name_in_replaced_file(mosaic, resource_namer):
-    other_module = _python_module(mosaic, 'other')
-    module = _python_module(mosaic, 'module_1', imports=[('code.other', other_module)])
-    location = ('proj', ('module_1',))
-    # Loaded from the file which is replaced now.
-    known_names = {(*location, 'old_other.module'): other_module}
-    namer = resource_namer(known_names, {location: [module]})
-    assert namer.name_location(location) == {
-        'module_1.module': module,
-        'other.module': other_module,
-        }
-
-
 def test_element_of_other_location(mosaic, resource_namer):
     module_1 = _python_module(mosaic, 'module_1')
     module_2 = _python_module(mosaic, 'module_2', imports=[('code.module_1', module_1)])

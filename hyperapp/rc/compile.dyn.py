@@ -2,6 +2,8 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 
+from hyperapp.boot.resource.loader import MissingResourceInput
+
 from . import htypes
 from .services import (
     load_resources,
@@ -9,7 +11,7 @@ from .services import (
     )
 from .code.transport import LocalEndpoint
 from .code.path import Path
-from .code.module import MissingModuleSource, ModuleType, Module
+from .code.module import GeneratedResourceReference, MissingModuleSource, ModuleType, Module
 from .code.target_set import TargetSet
 from .code.target.import_target import ImportAliasTarget, ImportTarget, ProjectImportsTarget
 from .code.target.module import ManualModuleTarget
@@ -61,6 +63,7 @@ def compile_resources(
         additional_worker_configs=(),
         ):
     modules = _collect_modules(project_to_tree)
+    resources = _load_inputs(projects, project_to_tree, modules)
     effective_worker_config = worker_config
     if additional_worker_configs:
         # Later pieces override earlier ones through the same service config controllers as worker boot uses.
@@ -80,9 +83,13 @@ def compile_resources(
         log.info("workers are running: %s", workers.peers)
         result = _compile(
             transport, selectors, job_pool, resource_namer, dump_resource_module,
-            master_identity, workers, projects, project_to_tree, modules)
+            master_identity, workers, projects, modules, resources)
     log.info("workers are finished")
     return result
+
+
+def _resource_file(path):
+    return (*path[:-1], path[-1] + RESOURCES_EXT)
 
 
 def _collect_modules(project_to_tree):
@@ -96,7 +103,7 @@ def _collect_modules(project_to_tree):
             elif name.endswith(RESOURCES_EXT):
                 module_paths.add((*path[:-1], name[:-len(RESOURCES_EXT)]))
         for path in sorted(module_paths):
-            resources_path = (*path[:-1], path[-1] + RESOURCES_EXT)
+            resources_path = _resource_file(path)
             resources = tree.get(resources_path)
             if resources is not None and not resources.startswith(AUTO_GEN_LINE.encode()):
                 modules.append(Module(ModuleType.MANUAL, Path(project, path)))
@@ -107,6 +114,28 @@ def _collect_modules(project_to_tree):
                     f"Generated file {project}:{'/'.join(resources_path)} has no source {'/'.join(dyn_path)}")
             modules.append(Module(ModuleType.DYNAMIC, Path(project, path), tree[dyn_path].decode()))
     return modules
+
+
+def _load_inputs(projects, project_to_tree, modules):
+    # Reserve output paths from sources, even on a clean build. Removing files
+    # before loading also keeps their bytes out of file and text resources.
+    outputs = {
+        (module.path.project, _resource_file(module.path.path))
+        for module in modules if module.type == ModuleType.DYNAMIC
+        }
+    inputs = {project: tree.copy() for project, tree in project_to_tree.items()}
+    for project, path in outputs:
+        inputs[project].pop(path, None)
+    try:
+        resources, sources = load_resources(projects, inputs)
+    except MissingResourceInput as x:
+        path = _resource_file(x.path) if x.name is not None else x.path
+        if (x.project, path) not in outputs:
+            raise
+        raise GeneratedResourceReference(
+            f"{x.referrer}: Manual resources cannot reference generated resources: {x.reference}") from x
+    log.info("loaded %d resources, %d sources", len(resources), len(sources))
+    return resources
 
 
 # resources: loaded ones, name tuple -> piece. Manual modules are imported by them.
@@ -192,8 +221,7 @@ class _ResourceOutput:
         tree = {}
         for location, module in sorted(tgt.resource_targets.items()):
             _, path = location
-            file_path = (*path[:-1], path[-1] + RESOURCES_EXT)
-            tree[file_path] = self._dump_resource_file(location, module.module_imports)
+            tree[_resource_file(path)] = self._dump_resource_file(location, module.module_imports)
         return tree
 
     def _dump_resource_file(self, location, module_imports):
@@ -259,9 +287,7 @@ def _target_errors(targets, cycles):
 
 def _compile(
         transport, selectors, job_pool, resource_namer, dump_resource_module,
-        master_identity, workers, projects, project_to_tree, modules):
-    resources, sources = load_resources(projects, project_to_tree)
-    log.info("loaded %d resources, %d sources", len(resources), len(sources))
+        master_identity, workers, projects, modules, resources):
     targets = TargetSet(projects, modules, resources)
     _create_targets(modules, targets, resources)
     dynamic_count = sum(1 for m in modules if m.type == ModuleType.DYNAMIC)

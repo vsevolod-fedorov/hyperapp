@@ -7,6 +7,10 @@ class MissingModuleSource(ValueError):
     pass
 
 
+class GeneratedResourceReference(ValueError):
+    pass
+
+
 @unique
 class ModuleType(Enum):
     DYNAMIC = auto()

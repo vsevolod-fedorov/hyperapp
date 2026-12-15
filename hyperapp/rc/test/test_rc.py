@@ -1,9 +1,10 @@
 import logging
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
-from hyperapp.boot.boot import boot
+from hyperapp.boot.boot import boot, boot_services
 from hyperapp.boot.resource.workspace import Workspace
 
 TEST_DIR = Path(__file__).parent.resolve()
@@ -58,12 +59,7 @@ def _check_result(result, expected_states, expected_errors, expected_cycles):
     assert result.cycles == expected_cycles
 
 
-def _compile_and_check(
-        workspace_name, expected_states=None, expected_errors=None, expected_cycles=None,
-        worker_count=DEFAULT_WORKER_COUNT, expected_constructors=None):
-    expected_states = expected_states or {}
-    expected_errors = expected_errors or {}
-    expected_cycles = expected_cycles or []
+def _workspace(workspace_name):
     workspace = Workspace.from_yaml_file(RESOURCES_ROOT / workspace_name / 'workspace.yaml')
     project_to_tree = workspace.load_file_tree()
     if 'base' in project_to_tree:
@@ -74,6 +70,29 @@ def _compile_and_check(
             for path, data in project_to_tree['base'].items()
             if path in BASE_SUPPORT_PATHS
             }
+    return workspace, project_to_tree
+
+
+def _with_output(project_to_tree, result):
+    return {
+        project: {**tree, **result.resource_tree.get(project, {})}
+        for project, tree in project_to_tree.items()
+        }
+
+
+def _check_load(workspace, tree):
+    # Only the runtime loader reads the generated definitions.
+    load_resources = boot_services().builtin_name_to_service['load_resources']
+    load_resources(workspace.projects, tree)
+
+
+def _compile_and_check(
+        workspace_name, expected_states=None, expected_errors=None, expected_cycles=None,
+        worker_count=DEFAULT_WORKER_COUNT, expected_constructors=None):
+    expected_states = expected_states or {}
+    expected_errors = expected_errors or {}
+    expected_cycles = expected_cycles or []
+    workspace, project_to_tree = _workspace(workspace_name)
     expected_tree = _expected_tree(project_to_tree)
     # Single boot: dyn modules from one boot can not be imported again by another in the same process.
     compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
@@ -81,11 +100,8 @@ def _compile_and_check(
     assert result.resource_tree == expected_tree, result.errors
     _check_result(result, expected_states, expected_errors, expected_cycles)
     _check_constructors(result, expected_constructors)
-    # Second run gets resources made by the first one; they must load and stay the same.
-    updated_tree = {
-        project_name: {**tree, **result.resource_tree.get(project_name, {})}
-        for project_name, tree in project_to_tree.items()
-        }
+    updated_tree = _with_output(project_to_tree, result)
+    _check_load(workspace, updated_tree)
     result = compile_resources(workspace.projects, updated_tree, worker_count)
     assert result.resource_tree == expected_tree, result.errors
     _check_result(result, expected_states, expected_errors, expected_cycles)
@@ -111,6 +127,109 @@ def test_multiple_roots(worker_count):
     states = {'test/sample/subject.tests/test_second': 'resolved'}
     constructors = {'sample:subject': {'root:Group.first': 'common', 'root:Group.second': 'common'}}
     _compile_and_check('multiple_roots', states, worker_count=worker_count, expected_constructors=constructors)
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_broken_previous_output(worker_count):
+    workspace, tree = _workspace('multiple_roots')
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    clean = compile_resources(workspace.projects, tree, worker_count)
+    assert clean.succeeded, clean.errors
+    assert clean.resource_tree == _expected_tree(tree)
+
+    # Keep invalid YAML out of the rc_test project's own boot resources.
+    broken = b'# Automatically generated file. Do not edit.\n\ndefinitions: [\n'
+    tree['sample']['subject.resources.yaml',] = broken
+    rebuilt = compile_resources(workspace.projects, tree, worker_count)
+    assert rebuilt == clean
+    assert tree['sample']['subject.resources.yaml',] == broken
+    _check_load(workspace, _with_output(tree, rebuilt))
+
+
+def test_manual_reference_to_generated_module():
+    workspace, tree = _workspace('multiple_roots')
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    tree['sample']['manual.resources.yaml',] = dedent('''\
+        definitions:
+          module_name.attr:
+            type: builtin:type:attribute
+            value:
+              object: subject:subject.module
+              attr_name: __name__
+        ''').encode()
+    message = '@sample:manual: Manual resources cannot reference generated resources: sample:subject:subject.module'
+    with pytest.raises(ValueError) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == message
+
+    tree['sample']['subject.resources.yaml',] = tree['sample']['subject.resources.expected.yaml',]
+    with pytest.raises(ValueError) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == message
+
+
+def test_manual_reference_to_generated_type_through_alias():
+    workspace, tree = _workspace('output_recovery')
+    tree['sample']['manual.resources.yaml',] = dedent('''\
+        definitions:
+          instance:
+            type: lib:subject:common.service.t
+            value: {}
+        ''').encode()
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    with pytest.raises(ValueError) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == (
+        '@sample:manual: Manual resources cannot reference generated resources: lib:subject:common.service.t')
+
+
+def test_manual_resource_cannot_read_generated_file_as_data():
+    workspace, tree = _workspace('multiple_roots')
+    tree['sample']['subject.resources.yaml',] = tree['sample']['subject.resources.expected.yaml',]
+    tree['sample']['manual.resources.yaml',] = dedent('''\
+        definitions:
+          data:
+            type: builtin:type:file_data
+            value:
+              file_name: subject.resources.yaml
+        ''').encode()
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    with pytest.raises(ValueError) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == (
+        '@sample:manual: Manual resources cannot reference generated resources: sample:subject.resources.yaml')
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_rebuild_after_provider_removes_root(worker_count):
+    workspace, tree = _workspace('output_recovery')
+    inputs = RESOURCES_ROOT / 'output_recovery'
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    output = ('subject.resources.yaml',)
+    tests = ('subject.tests.dyn.py',)
+    original_tests = tree['sample'][tests]
+
+    first = compile_resources(workspace.projects, tree, worker_count)
+    assert first.succeeded, first.errors
+    tree = _with_output(tree, first)
+    _check_load(workspace, tree)
+    assert b'base: lib:subject:common.service.t' in tree['sample'][output]
+
+    tree['library']['subject.dyn.py',] = b'value = 1\n'
+    tree['sample'][tests] = (inputs / 'failing.tests.dyn.py').read_bytes()
+    failed = compile_resources(workspace.projects, tree, worker_count)
+    assert 'test/sample/subject.tests/test_failure/0' in failed.errors
+    assert set(failed.resource_tree) == {'library'}
+    tree = _with_output(tree, failed)
+    assert b'common.service.t' not in tree['library'][output]
+    with pytest.raises(RuntimeError, match='Missing: lib:subject:common.service.t'):
+        _check_load(workspace, tree)
+
+    tree['sample'][tests] = original_tests
+    repaired = compile_resources(workspace.projects, tree, worker_count)
+    assert repaired.succeeded, repaired.errors
+    assert repaired.resource_tree['sample'][output] == tree['sample']['subject.resources.expected.yaml',]
+    _check_load(workspace, _with_output(tree, repaired))
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])

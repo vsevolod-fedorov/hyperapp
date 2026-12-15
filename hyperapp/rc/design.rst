@@ -22,15 +22,25 @@ Modules
   A manual module can have tests in its own project or in another. They run and report failures,
   but never generate or modify its hand-written resources (``manual_module_tested``).
 * Compiled: other dyn modules. Resources are generated for them.
-  A generated ``.resources.yaml`` without its matching ``.dyn.py`` is invalid workspace input:
-  even loading the previous generation can require the missing source. RC names both files and
-  exits before starting workers or writing output (``test_generated_resources_without_source``).
+  A generated ``.resources.yaml`` without its matching ``.dyn.py`` is an orphan. RC names both
+  files and exits before starting workers or writing output (``test_generated_resources_without_source``).
 * Test: a dyn module having ``tested.code`` imports. Gives no resources; its ``test_*`` functions are run.
   Name, like ``.tests`` suffix, does not matter (``test_module_by_imports``).
 * Fixtures (planned): a dyn module imported by a test or another fixtures module through ``fixtures``, for example
   ``from .fixtures.my_fixtures import something``. Fixtures modules give no generated resources.
   Their role comes from incoming imports, not their name or their own source alone. A module cannot be used
   both as fixtures and as ordinary code (including tested code); that is an error.
+
+Generated ``.resources.yaml`` files are outputs only. RC recognizes the first line
+``# Automatically generated file. Do not edit.`` during module discovery and excludes the file
+from the tree given to the resource loader. Its body need not even be valid YAML. Only manual
+resources, type modules and builtins supply loaded names.
+
+For now, manual resources cannot refer to generated resources, even as types or file data.
+RC reserves the output paths of all dynamic modules before classification, whether or not a
+previous output exists. A forbidden reference fails before workers start, naming the referrer
+and the resource or file using the referrer's project alias. Allowing such references would
+require resolving them against the current compilation.
 
 Each project decides the roles of its own modules. Only its own tests can contribute to its compiled
 resources; another project's tests consume the result (see `Tested modules`_).
@@ -312,7 +322,7 @@ checks registry validation, accepted snapshot stability and atomic rejection by 
 including empty decoder exceptions, round-trip mismatches and conflicting successful jobs after rediscovery.
 Their complete source programs are in ``test/resources/constructor_jobs``. ``constructors``,
 ``constructor_conflict`` and ``constructor_import_cache`` check observable accepted pieces/diagnostics
-with one and four workers, including the existing second compile with generated resources loaded.
+with one and four workers, both on a clean build and with the first build's output present.
 
 Output consumes ``CompiledModuleTarget.constructors`` only after import and local test dependencies
 resolve (see `Resource output`_). Production payloads and decoding registrations belong with their
@@ -334,7 +344,6 @@ command-line target selection.
 * ``module/compiled/<project>/<path>``: complete module, with all its imports resolved; its result is the resource.
   Created and added to its project only after the project imports barrier classifies it as compiled.
 * ``module/manual/<project>/<path>``: manual module having a module resource; its result is that resource.
-  Resources it refers to are loaded ones too: generated ones are of the previous compile.
 * ``type/<project>/<type module path>/<type>``: loaded type, resolved from the start; its result is the type.
 * ``boot_service/<name>``: boot service, resolved from the start; its result is the loaded service resource.
 * ``module/test/<project>/<path>``: test module imports. Added after classification of the first attempts;
@@ -483,7 +492,6 @@ and their types on demand. Equal pieces can be explicit roots in several files, 
 only once per file. A local root wins even over a loaded name. References without a specific
 provider search the current project, builtins and directly imported projects in sorted order.
 Within a project a loaded name wins, then an explicit root, with ties broken by path and name.
-Loaded names at replaced locations are discarded before this search.
 
 An otherwise unnamed child is defined in each file needing it. Sharing one arbitrary placement
 would make visibility depend on traversal order and could introduce new project dependencies.
@@ -501,6 +509,13 @@ The test-only ``mark.test.root`` probe exercises import and test contributions a
 children in `multiple_roots <test/resources/multiple_roots/>`_.
 `root_collision <test/resources/root_collision/>`_ checks that different records deriving the same
 name fail publication without suppressing an independent project's file.
+
+Tests compare exact output bytes and compile again with the files present. Separately, they
+load the output with the normal runtime resource loader, which resolves every definition.
+``multiple_roots`` also compares a clean build with a rebuild over deliberately malformed YAML.
+In `output_recovery <test/resources/output_recovery/>`_ a failed consumer retains a reference
+to a root its provider no longer emits. The runtime loader rejects that combination, but RC
+can rebuild the repaired consumer and the resulting files load together.
 
 Planned services and actors
 +++++++++++++++++++++++++++
@@ -520,8 +535,7 @@ Services and configuration
   return the original function. Emit the attribute, service type and instance, an actor with its object
   adapter, and a registration in the project's service registry. Index manual providers from their
   runtime resources and configuration, not from hand-written probe wrappers. Use provider Paths;
-  distinguish missing, ambiguous and known-but-not-ready providers. A previous generated registration
-  for the same provider is not a duplicate declaration.
+  distinguish missing, ambiguous and known-but-not-ready providers.
 * Service parameter binding, object versus factory inference, name lookup and retry policy belong to
   concrete services, not generic probes. Keep application configuration dependencies separate from
   Python imports: ``services.*`` continues to mean boot services. Attribute discoveries to the provider

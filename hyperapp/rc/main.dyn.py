@@ -4,7 +4,7 @@ from pathlib import Path
 
 from hyperapp.boot.resource.workspace import Workspace
 
-from .code.module import MissingModuleSource
+from .code.module import GeneratedResourceReference, MissingModuleSource
 from .code.source_path import pick_source_path_assoc
 
 log = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def main(
     workspace = Workspace.from_yaml_file(args.workspace)
     try:
         result = compile_resources(workspace.projects, workspace.load_file_tree(), args.workers)
-    except MissingModuleSource as x:
+    except (MissingModuleSource, GeneratedResourceReference) as x:
         log.error("%s", x)
         return 1
     _write_tree(workspace.projects, result.resource_tree)

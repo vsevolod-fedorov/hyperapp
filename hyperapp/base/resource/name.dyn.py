@@ -7,7 +7,7 @@ def resource_name_creg(config, system_code_registry_factory):
     return system_code_registry_factory('resource_name_creg', config)
 
 
-# known_names: (project, path, name) -> loaded piece.
+# known_names: (project, path, name) -> loaded piece, disjoint from output locations.
 class ResourceNamer:
 
     def __init__(self, resource_name_creg, pick_refs, projects, known_names, roots):
@@ -19,8 +19,7 @@ class ResourceNamer:
         self._locations = {}  # project -> piece -> first explicit root location (project, path)
         self._derived = {}  # ((project, path), piece) -> (project, path, derived name)
         for name, piece in sorted(known_names.items()):
-            if name[:2] not in roots:
-                self._known.setdefault(name[0], {}).setdefault(piece, name)
+            self._known.setdefault(name[0], {}).setdefault(piece, name)
         for location, pieces in sorted(roots.items()):
             for piece in pieces:
                 self._locations.setdefault(location[0], {}).setdefault(piece, location)

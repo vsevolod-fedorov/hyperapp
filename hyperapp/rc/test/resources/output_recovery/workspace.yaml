@@ -1,0 +1,16 @@
+projects:
+  sample:
+    path: ../multiple_roots
+    local_name: sample
+    imports:
+      base: base
+      lib: library
+  library:
+    path: library
+    local_name: library
+    imports:
+      base: base
+  base:
+    path: ../../../../base
+    local_name: base
+    imports: {}

@@ -52,6 +52,21 @@ def _split_path(path):
         return tuple(path.split('/'))
 
 
+class MissingResourceInput(RuntimeError):
+
+    def __init__(self, ctx, project, local_project, path, name=None):
+        # Callers identify the missing module or source file by its global path,
+        # but diagnostics use the project alias visible to the referrer.
+        self.project = project
+        self.path = path
+        self.name = name
+        self.referrer = repr(ctx)
+        self.reference = f"{local_project}:{'/'.join(path)}"
+        if name is not None:
+            self.reference += f":{name}"
+        super().__init__(f"{self.referrer}: Missing: {self.reference}")
+
+
 class _Context:
 
     @classmethod
@@ -93,24 +108,18 @@ class _Context:
 
     def resolve_name(self, name):
         parts = name.split(':')
-        name_tuple = self._resolve_parts(parts, description=name)
-        try:
-            return self.resolve(name_tuple)
-        except KeyError as x:
-            assert name_tuple[:2] == x.args[0][:2]
-            if len(x.args[0]) == 3:
-                assert name_tuple[2] == x.args[0][2]
-                project_name, path, name = x.args[0]
-                raise RuntimeError(f"{self!r}: Missing: {project_name}:{'/'.join(path)}:{name}")
-            else:
-                project_name, path = x.args[0]
-                raise RuntimeError(f"{self!r}: Missing: {project_name}:{'/'.join(path)}")
+        return self.resolve(self._resolve_parts(parts, description=name))
 
     def resolve(self, local_name_tuple):
-        local_project_name, path, name = local_name_tuple
-        global_project_name = self._resolve_project(local_project_name)
-        global_name_tuple = (global_project_name, path, name)
-        return self._loader._resolve(global_name_tuple)
+        local_project, path, resource = local_name_tuple
+        project = self._resolve_project(local_project)
+        key = (project, path, resource)
+        try:
+            return self._loader._resolve(key)
+        except KeyError as x:
+            if x.args != (key,):
+                raise
+            raise MissingResourceInput(self, project, local_project, path, resource) from x
 
     def _try_resolve_project(self, local_project_name):
         if local_project_name == 'builtin':
@@ -163,8 +172,8 @@ class _Context:
         project_name = self._resolve_project(local_project_name)
         try:
             data = self._loader._projects[project_name].path_to_bytes[path]
-        except KeyError:
-            raise RuntimeError(f"{self!r}: Missing: {project_name}:{'/'.join(path)}")
+        except KeyError as x:
+            raise MissingResourceInput(self, project_name, local_project_name, path) from x
         return (data, project_name, path)
 
     def get_bytes(self, full_name):
@@ -199,10 +208,6 @@ class _ResourceLoader:
             **_name_to_builtin_type_piece(pyobj_creg, builtin_name_to_type),
             **_name_to_builtin_service_piece(builtin_name_to_service),
             }
-        self._has_modules = {
-            (_builtin_project_name, _builtin_type_path),
-            (_builtin_project_name, _builtin_service_path),
-            }
         self._piece_to_source = {}  # piece -> (project_name, path, source)
 
     def load(self):
@@ -233,20 +238,13 @@ class _ResourceLoader:
                 loader=loader,
                 file_path=file_path,
                 )
-            self._has_modules.add((project_name, path))
 
     def _resolve(self, name_tuple):
         try:
             return self._name_tuple_to_piece[name_tuple]
         except KeyError:
             pass
-        try:
-            definition = self._name_tuple_to_definition[name_tuple]
-        except KeyError:
-            project_name, path, _ = name_tuple
-            if (project_name, path) not in self._has_modules:
-                raise KeyError((project_name, path))
-            raise
+        definition = self._name_tuple_to_definition[name_tuple]
         ctx = _Context.from_name_tuple(self, name_tuple)
         piece, sources = definition.resolve(ctx)
         self._name_tuple_to_piece[name_tuple] = piece

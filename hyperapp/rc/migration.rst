@@ -15,8 +15,10 @@ Completed foundation
   exposes the accepted constructors for one provider.
 * S4: multiple resource roots per location, including constructor contributions after
   local tests, deterministic placement, project-owned output errors and ``record_mt``
-  round trips. See `Resource output <design.rst#resource-output>`_ and the
-  ``multiple_roots``, ``equal_roots`` and ``root_collision`` workspaces.
+  round trips. RC ignores previous output, so a repaired consumer can rebuild after
+  a provider removes a root.
+  See `Resource output <design.rst#resource-output>`_ and the ``multiple_roots``,
+  ``equal_roots``, ``root_collision`` and ``output_recovery`` workspaces.
 
 Later changes enforce module-scope imports in tests (``b33576bfd``, ``1f3185243``)
 and route the build through the owning projects (``c7f4dc44c``). A failed consumer
@@ -36,9 +38,10 @@ completed providers; manual modules remain as written. Keep service and actor po
 out of generic probes. Reuse ``job_active``, the job subsystem and the constructor
 collector. Cached wrappers must not retain job bindings.
 
-For generated output, compare exact YAML and compile again with that output loaded;
-require byte-identical files. Run stateful cases with one and four workers. From S5a
-onward, load and invoke generated services and actors in a fresh runtime without probes.
+For generated output, compare exact YAML and compile again with that output present;
+require byte-identical files. Check loadability separately with the runtime resource
+loader. Run stateful cases with one and four workers. From S5a onward, load and invoke
+generated services and actors in a fresh runtime without probes.
 General fixtures, ``ctx_actor``, UI markers and the legacy ``System``, ``SystemJob``
 and cache infrastructure are outside this migration.
 
@@ -66,10 +69,9 @@ S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
 
 Generate project ``service_creg`` registrations. Decide where compiler-owned
-configuration lives, how it composes with manual configuration and how the loader
-recognizes it on the next compile. Keep the missing-source error for arbitrary
-orphaned generated files. Do not index stale generated registrations as manual
-providers or count the previous generation as a duplicate.
+configuration lives, how it composes with manual configuration and how RC recognizes
+its output path without a matching source. Keep the missing-source error for arbitrary
+orphaned generated files.
 
 Define what replaces a file when its last contribution disappears. The CLI currently
 writes only returned files; omission alone leaves stale registrations on disk.

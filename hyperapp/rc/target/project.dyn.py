@@ -57,8 +57,7 @@ class ProjectTarget(_AggregateTarget):
             except Exception as x:
                 self.output_failed(x)
         # A completed module can be imported even if another target fails its project.
-        # Reserve its location: copying the module to the importer would look for its
-        # source there, and reusing a previous generation could bind stale code.
+        # Reserve its location or the loader would look for its source in the importer.
         return {
             location: (tgt.result,)
             for location, tgt in self.resource_targets.items()
