@@ -31,7 +31,13 @@ Modules
   Their role comes from incoming imports, not their name or their own source alone. A module cannot be used
   both as fixtures and as ordinary code (including tested code); that is an error.
 
-Generated ``.resources.yaml`` files are outputs only. RC recognizes the first line
+RC and all projects it depends on (currently ``rc`` and ``base``) use only hand-written
+``.resources.yaml`` files. RC must be able to boot before it can generate any resources.
+The ordinary runtime loader reads these projects at startup. They can also be part of the
+workspace being compiled: their tests run without producing resources.
+
+During workspace compilation, generated ``.resources.yaml`` files are outputs only.
+RC recognizes the first line
 ``# Automatically generated file. Do not edit.`` during module discovery and excludes the file
 from the tree given to the resource loader. Its body need not even be valid YAML. Only manual
 resources, type modules and builtins supply loaded names.
