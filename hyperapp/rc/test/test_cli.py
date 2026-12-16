@@ -5,8 +5,12 @@ from pathlib import Path
 from textwrap import dedent
 from unittest.mock import Mock
 
+import pytest
+
 from hyperapp.boot.boot import boot
 from hyperapp.boot.resource.workspace import Workspace
+
+from worker_job_support import worker
 
 TEST_DIR = Path(__file__).resolve().parent
 HYPERAPP_DIR = TEST_DIR.parents[1]
@@ -31,6 +35,24 @@ def test_invalid_workspace_fails_before_reading_projects(tmp_path, monkeypatch, 
     assert main([], Mock(), Mock(), [str(path)]) == 1
     load_tree.assert_not_called()
     assert "Project 'consumer': Ambiguous project alias 'lib': 'consumer' and 'right'" in caplog.messages
+
+
+@pytest.mark.parametrize('content', [
+    'definitions: {}\n',
+    '# Automatically generated file. Do not edit.\n',
+    ])
+def test_type_suffix_rejected_before_starting_workers(worker, tmp_path, caplog, content):
+    workspace = shutil.copytree(TEST_DIR / 'resources' / 'empty_module', tmp_path / 'workspace')
+    (workspace / 'old.t.resources.yaml').write_text(content)
+    start_workers = Mock()
+    setup_system = worker.pyobj('base:system/system:system.module').setup_system
+    service_creg = setup_system(
+        [worker.piece('base:config:config'), worker.piece('rc:config:config')],
+        {worker.piece('base:subprocess/worker:subprocess_workers_running.service'): start_workers})
+    main = service_creg.animate(worker.piece('rc:main:main.service'))
+    assert main([str(workspace / 'workspace.yaml')]) == 1
+    start_workers.assert_not_called()
+    assert 'sample:old.t.resources.yaml: The .t suffix is reserved for type modules (.types)' in caplog.messages
 
 
 def test_failed_build_exits_nonzero_after_writing_available_resources(tmp_path):

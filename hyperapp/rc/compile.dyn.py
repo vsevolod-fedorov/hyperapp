@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from hyperapp.boot.resource.loader import MissingResourceInput
+from hyperapp.boot.resource.resource_module import RESOURCES_EXT, resource_module_path
 
 from . import htypes
 from .services import (
@@ -26,7 +27,6 @@ log = logging.getLogger(__name__)
 AUTO_GEN_LINE = '# Automatically generated file. Do not edit.'
 
 DYN_EXT = '.dyn.py'
-RESOURCES_EXT = '.resources.yaml'
 
 RESULT_TIMEOUT_SEC = 10
 
@@ -101,12 +101,10 @@ def _collect_modules(project_to_tree):
     modules = []
     for project, tree in project_to_tree.items():
         module_paths = set()
-        for path in tree:
-            name = path[-1]
-            if name.endswith(DYN_EXT):
-                module_paths.add((*path[:-1], name[:-len(DYN_EXT)]))
-            elif name.endswith(RESOURCES_EXT):
-                module_paths.add((*path[:-1], name[:-len(RESOURCES_EXT)]))
+        for path in sorted(tree):
+            for ext in (DYN_EXT, RESOURCES_EXT):
+                if path[-1].endswith(ext):
+                    module_paths.add(resource_module_path(project, path, ext))
         for path in sorted(module_paths):
             resources_path = _resource_file(path)
             resources = tree.get(resources_path)
@@ -122,7 +120,7 @@ def _collect_modules(project_to_tree):
 
 
 def _load_inputs(projects, project_to_tree, modules):
-    # Reserve output paths from sources, even on a clean build. Removing files
+    # Track expected outputs even on a clean build. Removing previous outputs
     # before loading also keeps their bytes out of file and text resources.
     outputs = {
         (module.path.project, _resource_file(module.path.path))

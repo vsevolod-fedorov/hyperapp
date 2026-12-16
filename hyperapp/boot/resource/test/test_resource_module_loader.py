@@ -2,6 +2,7 @@ import logging
 
 import pytest
 
+from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.resource_type import ResourceType
 from hyperapp.boot.resource.source import ResourceModuleSource
 
@@ -49,6 +50,24 @@ def test_key_error_inside_referenced_definition(loader, monkeypatch):
     with pytest.raises(KeyError) as caught:
         loader({'a-project': 'resolve_local'})
     assert caught.value is error
+
+
+def test_type_suffix_rejected_before_reading_yaml(loader, tmp_path):
+    (tmp_path / 'sub').mkdir()
+    (tmp_path / 'sub/other.t.resources.yaml').write_text('definitions: [\n')
+    with pytest.raises(InvalidModuleName) as error:
+        loader({'a-project': tmp_path})
+    assert str(error.value) == (
+        'a-project:sub/other.t.resources.yaml: The .t suffix is reserved for type modules (.types)')
+
+
+def test_dotted_resource_module_beside_type_module(loader, tmp_path):
+    (tmp_path / 'other.types').write_text('item = record\n')
+    (tmp_path / 'other.t.values.resources.yaml').write_text(
+        'definitions:\n  item: {type: builtin:type:int, value: 123}\n')
+    resources, _ = loader({'a-project': tmp_path})
+    assert resources['a-project', ('other.t.values',), 'item'] == 123
+    assert resources['a-project', ('other.t',), 'item'].module_name == 'other'
 
 
 def test_resolve_in_project(web, loader):

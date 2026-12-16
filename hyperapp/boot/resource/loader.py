@@ -198,8 +198,8 @@ class _ResourceLoader:
         for project_name, project in self._projects.items():
             for file_path in project.path_to_bytes:
                 self._discover_loader(project_name, file_path)
-        for project_name, path in self._project_and_path_to_loader:
-            self._load_definitions(project_name, path)
+        for (project_name, path), rec in self._project_and_path_to_loader.items():
+            self._load_definitions(project_name, path, rec)
         for name_tuple in self._name_tuple_to_definition:
             self._resolve(name_tuple)
         # Builtins included, so every loaded piece can be named back, like types of resources.
@@ -218,7 +218,7 @@ class _ResourceLoader:
         for loader in self._loaders:
             if not loader.applicable(file_path):
                 continue
-            path = loader.file_path_to_path(file_path)
+            path = loader.file_path_to_path(project_name, file_path)
             self._project_and_path_to_loader[project_name, path] = self._LoaderRec(
                 loader=loader,
                 file_path=file_path,
@@ -236,8 +236,7 @@ class _ResourceLoader:
         self._piece_to_source.update(sources)
         return piece
 
-    def _load_definitions(self, project_name, path):
-        rec = self._project_and_path_to_loader[project_name, path]
+    def _load_definitions(self, project_name, path, rec):
         source_path = '/'.join(rec.file_path)
         bytes = self._projects[project_name].path_to_bytes[rec.file_path]
         ctx = _Context(self, project_name, path)

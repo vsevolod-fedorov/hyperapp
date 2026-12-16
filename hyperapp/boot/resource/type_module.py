@@ -88,7 +88,7 @@ class TypeModuleLoader:
     def applicable(self, file_path):
         return file_path[-1].endswith(self._ext)
 
-    def file_path_to_path(self, file_path):
+    def file_path_to_path(self, project_name, file_path):
         fname = file_path[-1]
         name = fname[:-len(self._ext)]
         return (*file_path[:-1], f'{name}.t')

@@ -43,10 +43,17 @@ the tree given to the resource loader. Their bodies need not even be valid YAML.
 resources, type modules and builtins supply loaded names.
 
 For now, manual resources cannot refer to generated resources, even as types or file data.
-RC reserves the output paths of all dynamic modules before classification, whether or not a
+RC tracks the expected output paths of all dynamic modules before classification, whether or not a
 previous output exists. A forbidden reference fails before workers start, naming the referrer
 and the resource or file using the referrer's project alias. Allowing such references would
 require resolving them against the current compilation.
+
+The ``.t`` suffix of a resource location is reserved for type modules: ``palette.types``
+defines ``palette.t``. RC rejects ``*.t.dyn.py`` and ``*.t.resources.yaml`` during module
+discovery, before filtering previous output or starting workers. The ordinary resource loader
+also rejects ``*.t.resources.yaml`` before reading definitions. This applies to hand-written
+and generated files, even without a corresponding ``.types`` file. Only the final suffix
+matters: ``palette.t.preview.dyn.py`` is valid (``type_import_projects``).
 
 Each project decides the roles of its own modules. Only its own tests can contribute to its compiled
 resources; another project's tests consume the result (see `Tested modules`_).

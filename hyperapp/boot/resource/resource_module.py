@@ -8,6 +8,21 @@ from .source import ResourceModuleSource
 log = logging.getLogger(__name__)
 
 
+RESOURCES_EXT = '.resources.yaml'
+
+
+class InvalidModuleName(ValueError):
+    pass
+
+
+def resource_module_path(project_name, file_path, ext):
+    name = file_path[-1].removesuffix(ext)
+    if name.endswith('.t'):
+        raise InvalidModuleName(
+            f"{project_name}:{'/'.join(file_path)}: The .t suffix is reserved for type modules (.types)")
+    return (*file_path[:-1], name)
+
+
 class _Definition:
 
     def __init__(self, name, type_name, value):
@@ -42,15 +57,11 @@ def _load_yaml(bytes, source_path):
 
 class ResourceModuleLoader:
 
-    _ext = '.resources.yaml'
-
     def applicable(self, file_path):
-        return file_path[-1].endswith(self._ext)
+        return file_path[-1].endswith(RESOURCES_EXT)
 
-    def file_path_to_path(self, file_path):
-        fname = file_path[-1]
-        name = fname[:-len(self._ext)]
-        return (*file_path[:-1], name)
+    def file_path_to_path(self, project_name, file_path):
+        return resource_module_path(project_name, file_path, RESOURCES_EXT)
 
     def load_definitions(self, pyobj_creg, mosaic, builtin_name_to_type, ctx, bytes, source_path):
         data = _load_yaml(bytes, source_path)

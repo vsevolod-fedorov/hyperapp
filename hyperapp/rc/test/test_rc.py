@@ -5,6 +5,7 @@ from textwrap import dedent
 import pytest
 
 from hyperapp.boot.boot import boot, boot_services
+from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.workspace import Workspace
 
 TEST_DIR = Path(__file__).parent.resolve()
@@ -139,6 +140,40 @@ def test_import_aliases_select_their_providers_on_reload():
         'code.other.shared': resources['left', ('shared',), 'shared.module'],
         }
     assert resources['consumer', ('shared',), 'shared.module'].source == 'value = 0\n'
+
+
+@pytest.mark.parametrize('project', ['sample', 'library'])
+def test_type_suffix_rejected_on_clean_build_and_rebuild(project):
+    workspace, tree = _workspace('type_import_projects')
+    # Only library has sub/palette.types.
+    tree[project]['sub', 'palette.t.dyn.py'] = b'value = 1\n'
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    message = f'{project}:sub/palette.t.dyn.py: The .t suffix is reserved for type modules (.types)'
+    with pytest.raises(InvalidModuleName) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == message
+
+    tree[project]['sub', 'palette.t.resources.yaml'] = b'# Automatically generated file. Do not edit.'
+    with pytest.raises(InvalidModuleName) as error:
+        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert str(error.value) == message
+
+
+def test_dotted_module_beside_type_module():
+    workspace, tree = _workspace('type_import_projects')
+    tree['library']['sub', 'palette.t.preview.dyn.py'] = b'value = 1\n'
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert result.succeeded, result.errors
+    updated = _with_output(tree, result)
+    resources, web = _load_resources(workspace, updated)
+    assert resources['library', ('sub', 'palette.t.preview'), 'palette.t.preview.module'].source == 'value = 1\n'
+    drawing = resources['sample', ('drawing',), 'drawing.module']
+    imports = {rec.full_name: web.summon(rec.resource) for rec in drawing.imports.pyobj}
+    assert imports['htypes.lib.sub.palette.color'] == resources['library', ('sub', 'palette.t'), 'color']
+    rebuilt = compile_resources(workspace.projects, updated, DEFAULT_WORKER_COUNT)
+    assert rebuilt.succeeded, rebuilt.errors
+    assert rebuilt.resource_tree == result.resource_tree
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])
