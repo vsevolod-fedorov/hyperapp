@@ -37,9 +37,9 @@ The ordinary runtime loader reads these projects at startup. They can also be pa
 workspace being compiled: their tests run without producing resources.
 
 During workspace compilation, generated ``.resources.yaml`` files are outputs only.
-RC recognizes the first line
-``# Automatically generated file. Do not edit.`` during module discovery and excludes the file
-from the tree given to the resource loader. Its body need not even be valid YAML. Only manual
+The entire first line must be ``# Automatically generated file. Do not edit.`` (LF, CRLF or
+end of file). A file with a longer comment is manual. RC excludes generated files from
+the tree given to the resource loader. Their bodies need not even be valid YAML. Only manual
 resources, type modules and builtins supply loaded names.
 
 For now, manual resources cannot refer to generated resources, even as types or file data.

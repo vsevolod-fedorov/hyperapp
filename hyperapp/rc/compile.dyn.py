@@ -92,6 +92,11 @@ def _resource_file(path):
     return (*path[:-1], path[-1] + RESOURCES_EXT)
 
 
+def _is_generated(data):
+    first_line = data.partition(b'\n')[0].removesuffix(b'\r')
+    return first_line == AUTO_GEN_LINE.encode()
+
+
 def _collect_modules(project_to_tree):
     modules = []
     for project, tree in project_to_tree.items():
@@ -105,7 +110,7 @@ def _collect_modules(project_to_tree):
         for path in sorted(module_paths):
             resources_path = _resource_file(path)
             resources = tree.get(resources_path)
-            if resources is not None and not resources.startswith(AUTO_GEN_LINE.encode()):
+            if resources is not None and not _is_generated(resources):
                 modules.append(Module(ModuleType.MANUAL, Path(project, path)))
                 continue
             dyn_path = (*path[:-1], path[-1] + DYN_EXT)

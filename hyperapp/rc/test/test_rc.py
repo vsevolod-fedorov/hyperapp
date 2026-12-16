@@ -80,10 +80,11 @@ def _with_output(project_to_tree, result):
         }
 
 
-def _check_load(workspace, tree):
+def _load_resources(workspace, tree):
     # Only the runtime loader reads the generated definitions.
-    load_resources = boot_services().builtin_name_to_service['load_resources']
-    load_resources(workspace.projects, tree)
+    services = boot_services().builtin_name_to_service
+    resources, _ = services['load_resources'](workspace.projects, tree)
+    return resources, services['web']
 
 
 def _compile_and_check(
@@ -101,7 +102,7 @@ def _compile_and_check(
     _check_result(result, expected_states, expected_errors, expected_cycles)
     _check_constructors(result, expected_constructors)
     updated_tree = _with_output(project_to_tree, result)
-    _check_load(workspace, updated_tree)
+    _load_resources(workspace, updated_tree)
     result = compile_resources(workspace.projects, updated_tree, worker_count)
     assert result.resource_tree == expected_tree, result.errors
     _check_result(result, expected_states, expected_errors, expected_cycles)
@@ -138,12 +139,27 @@ def test_broken_previous_output(worker_count):
     assert clean.resource_tree == _expected_tree(tree)
 
     # Keep invalid YAML out of the rc_test project's own boot resources.
-    broken = b'# Automatically generated file. Do not edit.\n\ndefinitions: [\n'
+    broken = b'# Automatically generated file. Do not edit.\r\n\r\ndefinitions: [\n'
     tree['sample']['subject.resources.yaml',] = broken
     rebuilt = compile_resources(workspace.projects, tree, worker_count)
     assert rebuilt == clean
     assert tree['sample']['subject.resources.yaml',] == broken
-    _check_load(workspace, _with_output(tree, rebuilt))
+    _load_resources(workspace, _with_output(tree, rebuilt))
+
+
+def test_longer_header_comment_is_manual():
+    workspace, tree = _workspace('manual_module_import')
+    tree['sample']['lib.resources.yaml',] = (
+        b'# Automatically generated file. Do not edit. This was the old header.\n'
+        + tree['sample']['lib.resources.yaml',])
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert result.succeeded, result.errors
+    assert result.resource_tree == _expected_tree(tree)
+    resources, web = _load_resources(workspace, _with_output(tree, result))
+    user = resources['sample', ('user',), 'user.module']
+    lib, = user.imports.pyobj
+    assert web.summon(lib.resource) == resources['sample', ('lib',), 'lib.module']
 
 
 def test_manual_reference_to_generated_module():
@@ -212,7 +228,7 @@ def test_rebuild_after_provider_removes_root(worker_count):
     first = compile_resources(workspace.projects, tree, worker_count)
     assert first.succeeded, first.errors
     tree = _with_output(tree, first)
-    _check_load(workspace, tree)
+    _load_resources(workspace, tree)
     assert b'base: lib:subject:common.service.t' in tree['sample'][output]
 
     tree['library']['subject.dyn.py',] = b'value = 1\n'
@@ -223,13 +239,13 @@ def test_rebuild_after_provider_removes_root(worker_count):
     tree = _with_output(tree, failed)
     assert b'common.service.t' not in tree['library'][output]
     with pytest.raises(RuntimeError, match='Missing: lib:subject:common.service.t'):
-        _check_load(workspace, tree)
+        _load_resources(workspace, tree)
 
     tree['sample'][tests] = original_tests
     repaired = compile_resources(workspace.projects, tree, worker_count)
     assert repaired.succeeded, repaired.errors
     assert repaired.resource_tree['sample'][output] == tree['sample']['subject.resources.expected.yaml',]
-    _check_load(workspace, _with_output(tree, repaired))
+    _load_resources(workspace, _with_output(tree, repaired))
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])
