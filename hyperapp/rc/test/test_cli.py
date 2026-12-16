@@ -2,9 +2,35 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from textwrap import dedent
+from unittest.mock import Mock
+
+from hyperapp.boot.boot import boot
+from hyperapp.boot.resource.workspace import Workspace
 
 TEST_DIR = Path(__file__).resolve().parent
 HYPERAPP_DIR = TEST_DIR.parents[1]
+
+
+def test_invalid_workspace_fails_before_reading_projects(tmp_path, monkeypatch, caplog):
+    path = tmp_path / 'workspace.yaml'
+    path.write_text(dedent('''\
+        projects:
+          right:
+            path: right
+            local_name: right
+          consumer:
+            path: consumer
+            local_name: lib
+            imports:
+              lib: right
+        '''))
+    main = boot(HYPERAPP_DIR / 'projects.yaml', 'rc:main:main.attr')
+    load_tree = Mock()
+    monkeypatch.setattr(Workspace, 'load_file_tree', load_tree)
+    assert main([], Mock(), Mock(), [str(path)]) == 1
+    load_tree.assert_not_called()
+    assert "Project 'consumer': Ambiguous project alias 'lib': 'consumer' and 'right'" in caplog.messages
 
 
 def test_failed_build_exits_nonzero_after_writing_available_resources(tmp_path):

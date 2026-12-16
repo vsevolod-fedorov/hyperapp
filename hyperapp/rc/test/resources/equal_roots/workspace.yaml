@@ -13,3 +13,4 @@ projects:
     imports:
       other: left
       lib: right
+      also_lib: right

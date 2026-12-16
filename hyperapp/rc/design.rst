@@ -63,6 +63,13 @@ later fixtures stage.
 Imports
 +++++++
 
+``Workspace`` validates project aliases at construction, before reading any project files.
+The empty prefix and the project's ``local_name`` refer to the project itself. ``builtin``
+is reserved for builtins and cannot be a project name or ``local_name``. An explicit import
+may repeat an implicit alias only for the same provider. Several aliases may name one provider.
+These rules ensure that a generated reference selects the same provider on reload. The
+``equal_roots`` tests check the piece behind each import, including two aliases for one provider.
+
 Module is imported by a job through an import recorder: imports not resolved yet are recorded,
 and give requirements (``code_req.dyn.py``, ``type_req.dyn.py``, ``boot_service_req.dyn.py``). Requirement prefix
 (``code``, ``tested.code``, ``htypes``, ``services``) is passed by registration, in ``job/worker_config.resources.yaml``.

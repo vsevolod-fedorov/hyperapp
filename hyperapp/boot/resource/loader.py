@@ -1,9 +1,8 @@
 import logging
 from collections import namedtuple
-from pathlib import Path
 
 from ..htypes.python_module import python_module_t
-from .workspace import load_file_tree
+from .workspace import BUILTIN_PROJECT_NAME
 from .source import DataSource, TextSource
 from .resource_module import ResourceModuleLoader
 from .type_module import TypeModuleLoader
@@ -12,34 +11,28 @@ from .builtin_service import builtin_service_name_to_piece
 log = logging.getLogger(__name__)
 
 
-class _Project:
-
-    @classmethod
-    def from_workspace_project(cls, project, path_to_bytes):
-        return cls(project.path, project.local_name, project.imports, path_to_bytes)
-
-    def __init__(self, path, local_name, imports, path_to_bytes):
-        self.path = path
-        self.local_name = local_name
-        self.imports = imports
-        self.path_to_bytes = path_to_bytes
-
-
-_builtin_project_name = 'builtin'
 _builtin_type_path = ('type',)
 _builtin_service_path = ('service',)
 
 
+class _Project:
+
+    def __init__(self, name, project, path_to_bytes):
+        self.local_name = project.local_name
+        self.path_to_bytes = path_to_bytes
+        self.aliases = project.implicit_aliases(name) | project.imports
+
+
 def _name_to_builtin_type_piece(pyobj_creg, name_to_type):
     return {
-        (_builtin_project_name, _builtin_type_path, name): pyobj_creg.actor_to_piece(t)
+        (BUILTIN_PROJECT_NAME, _builtin_type_path, name): pyobj_creg.actor_to_piece(t)
         for name, t in name_to_type.items()
         }
 
 
 def _name_to_builtin_service_piece(builtin_name_to_service):
     return {
-        (_builtin_project_name, _builtin_service_path, name): builtin_service_name_to_piece(name)
+        (BUILTIN_PROJECT_NAME, _builtin_service_path, name): builtin_service_name_to_piece(name)
         for name in builtin_name_to_service
         }
 
@@ -118,16 +111,9 @@ class _Context:
             raise MissingResourceInput(self, project, local_project, path, resource)
         return self._loader._resolve(key)
 
-    def _try_resolve_project(self, local_project_name):
-        if local_project_name == 'builtin':
-            return local_project_name
-        if local_project_name == self._project.local_name:
-            return self._project_name
-        return self._project.imports[local_project_name]
-
     def _resolve_project(self, local_project_name):
         try:
-            return self._try_resolve_project(local_project_name)
+            return self._project.aliases[local_project_name]
         except KeyError:
             raise RuntimeError(f"{self!r}: Project not imported: {local_project_name!r}")
 
@@ -141,7 +127,7 @@ class _Context:
                 return (self._project.local_name, path)
         if len(sub_path) > 1:
             alias, path = sub_path[0], sub_path[1:]
-            project_name = self._try_resolve_project(alias)
+            project_name = self._project.aliases[alias]
             if (project_name, path, name) in definitions:
                 return (alias, path)
         raise KeyError(sub_path)
@@ -263,7 +249,7 @@ class _ResourceLoader:
 def load_resources(pyobj_creg, mosaic, builtin_name_to_type, builtin_name_to_service, resource_type_producer,
                    projects, project_to_tree):
     loader_projects = {
-        name: _Project.from_workspace_project(proj, project_to_tree[name])
+        name: _Project(name, proj, project_to_tree[name])
         for name, proj in projects.items()
         }
     loader = _ResourceLoader(

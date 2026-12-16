@@ -2,7 +2,7 @@ import argparse
 import logging
 from pathlib import Path
 
-from hyperapp.boot.resource.workspace import Workspace
+from hyperapp.boot.resource.workspace import Workspace, WorkspaceError
 
 from .code.module import GeneratedResourceReference, MissingModuleSource
 from .code.source_path import pick_source_path_assoc
@@ -40,10 +40,10 @@ def main(
     assoc_implanter.init()
     args = _parse_args(sys_argv)
     log.info("Loading workspace: %s", args.workspace)
-    workspace = Workspace.from_yaml_file(args.workspace)
     try:
+        workspace = Workspace.from_yaml_file(args.workspace)
         result = compile_resources(workspace.projects, workspace.load_file_tree(), args.workers)
-    except (MissingModuleSource, GeneratedResourceReference) as x:
+    except (WorkspaceError, MissingModuleSource, GeneratedResourceReference) as x:
         log.error("%s", x)
         return 1
     _write_tree(workspace.projects, result.resource_tree)

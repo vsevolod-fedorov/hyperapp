@@ -9,6 +9,7 @@ definitions:
       file_name: use.dyn.py
       imports:
         pyobj:
+          code.also_lib.shared: lib:shared:shared.module
           code.lib.shared: lib:shared:shared.module
           code.other.shared: other:shared:shared.module
         raw: {}

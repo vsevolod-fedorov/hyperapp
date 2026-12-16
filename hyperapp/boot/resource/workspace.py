@@ -1,8 +1,13 @@
-from functools import cached_property
 from pathlib import Path
 
 import yaml
 from pydantic.dataclasses import dataclass as pydantic_dataclass, Field
+
+BUILTIN_PROJECT_NAME = 'builtin'
+
+
+class WorkspaceError(Exception):
+    pass
 
 
 @pydantic_dataclass
@@ -11,10 +16,24 @@ class Project:
     local_name: str
     imports: dict[str, str] = Field(default_factory=dict)
 
+    def implicit_aliases(self, name):
+        return {'': name, self.local_name: name, BUILTIN_PROJECT_NAME: BUILTIN_PROJECT_NAME}
+
 
 @pydantic_dataclass
 class Workspace:
     projects: dict[str, Project]
+
+    def __post_init__(self):
+        for name, project in self.projects.items():
+            if BUILTIN_PROJECT_NAME in (name, project.local_name):
+                raise WorkspaceError(f"Project {name!r}: 'builtin' is reserved for builtin resources")
+            # A generated reference must select the same project as the import that produced it.
+            for alias, provider in project.implicit_aliases(name).items():
+                imported = project.imports.get(alias)
+                if imported is not None and imported != provider:
+                    raise WorkspaceError(
+                        f"Project {name!r}: Ambiguous project alias {alias!r}: {provider!r} and {imported!r}")
 
     @classmethod
     def from_yaml_file(cls, path):

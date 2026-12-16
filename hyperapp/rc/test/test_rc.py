@@ -123,6 +123,24 @@ def test_equal_roots(worker_count):
     _compile_and_check('equal_roots', worker_count=worker_count)
 
 
+def test_import_aliases_select_their_providers_on_reload():
+    workspace, tree = _workspace('equal_roots')
+    # Give all three same-named modules distinguishable pieces.
+    tree['consumer']['shared.dyn.py',] = b'value = 0\n'
+    tree['right']['shared.dyn.py',] = b'value = 1\n'
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert result.succeeded, result.errors
+    resources, web = _load_resources(workspace, _with_output(tree, result))
+    user = resources['consumer', ('use',), 'use.module']
+    assert {rec.full_name: web.summon(rec.resource) for rec in user.imports.pyobj} == {
+        'code.also_lib.shared': resources['right', ('shared',), 'shared.module'],
+        'code.lib.shared': resources['right', ('shared',), 'shared.module'],
+        'code.other.shared': resources['left', ('shared',), 'shared.module'],
+        }
+    assert resources['consumer', ('shared',), 'shared.module'].source == 'value = 0\n'
+
+
 @pytest.mark.parametrize('worker_count', [1, 4])
 def test_multiple_roots(worker_count):
     states = {'test/sample/subject.tests/test_second': 'resolved'}
