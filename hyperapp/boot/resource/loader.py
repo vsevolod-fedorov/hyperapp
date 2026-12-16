@@ -114,12 +114,9 @@ class _Context:
         local_project, path, resource = local_name_tuple
         project = self._resolve_project(local_project)
         key = (project, path, resource)
-        try:
-            return self._loader._resolve(key)
-        except KeyError as x:
-            if x.args != (key,):
-                raise
-            raise MissingResourceInput(self, project, local_project, path, resource) from x
+        if not self._loader._has_name(key):
+            raise MissingResourceInput(self, project, local_project, path, resource)
+        return self._loader._resolve(key)
 
     def _try_resolve_project(self, local_project_name):
         if local_project_name == 'builtin':
@@ -135,17 +132,18 @@ class _Context:
             raise RuntimeError(f"{self!r}: Project not imported: {local_project_name!r}")
 
     def find_nearest_module(self, sub_path, name):
+        definitions = self._loader._name_tuple_to_definition
         idx = len(self._path)
         while idx > 0:
             idx -= 1
             path = (*self._path[:idx], *sub_path)
-            if self._loader._has_name(self._project_name, path, name):
+            if (self._project_name, path, name) in definitions:
                 return (self._project.local_name, path)
         if len(sub_path) > 1:
-            # Check if we have this name in another project, if sub_path starts with that project name.
-            project_name = self._try_resolve_project(path[0])  # KeyError if path[0] is not a known project
-            if self._loader._has_name(project_name, path[1:], name):
-                return (path[0], path[1:])
+            alias, path = sub_path[0], sub_path[1:]
+            project_name = self._try_resolve_project(alias)
+            if (project_name, path, name) in definitions:
+                return (alias, path)
         raise KeyError(sub_path)
 
     def _resolve_parts(self, parts, description):
@@ -221,8 +219,9 @@ class _ResourceLoader:
         # Builtins included, so every loaded piece can be named back, like types of resources.
         return (dict(self._name_tuple_to_piece), self._piece_to_source)
 
-    def _has_name(self, project_name, path, name):
-        return (project_name, path, name) in self._name_tuple_to_definition
+    def _has_name(self, key):
+        # Builtins have pieces but no definitions; forward references may have only definitions.
+        return key in self._name_tuple_to_piece or key in self._name_tuple_to_definition
 
     _loaders = {
         ResourceModuleLoader(),

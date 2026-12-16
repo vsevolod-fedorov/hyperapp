@@ -2,6 +2,7 @@ import logging
 
 import pytest
 
+from hyperapp.boot.resource.resource_type import ResourceType
 from hyperapp.boot.resource.source import ResourceModuleSource
 
 log = logging.getLogger(__name__)
@@ -35,6 +36,19 @@ def test_resolve_local(web, loader):
     attr = resources['a-project', ('sample',), 'an_attribute.attr']
     object = web.summon(attr.object)
     assert object == 123
+
+
+def test_key_error_inside_referenced_definition(loader, monkeypatch):
+    # Even a failure keyed by the very name being resolved is not a missing definition.
+    error = KeyError(('a-project', ('sample',), 'an_int'))
+
+    def fail(self, value, ctx):
+        raise error
+
+    monkeypatch.setattr(ResourceType, 'resolve', fail)
+    with pytest.raises(KeyError) as caught:
+        loader({'a-project': 'resolve_local'})
+    assert caught.value is error
 
 
 def test_resolve_in_project(web, loader):
