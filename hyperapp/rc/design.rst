@@ -552,11 +552,11 @@ In `output_recovery <test/resources/output_recovery/>`_ a failed consumer retain
 to a root its provider no longer emits. The runtime loader rejects that combination, but RC
 can rebuild the repaired consumer and the resulting files load together.
 
-Planned services and actors
-+++++++++++++++++++++++++++
+Planned services, fixtures and actors
++++++++++++++++++++++++++++++++++++++
 
-The following contracts apply to the remaining migration stages. The behavioral reference for services
-and actors is ``132c95d88``; they will use this compiler's targets, job subsystem and runtime resource
+The following contracts apply to the remaining migration stages. The behavioral reference for services,
+fixtures and actors is ``132c95d88``; they will use this compiler's targets, job subsystem and runtime resource
 formats. Project ownership applies to these stages too: consumers can use a published provider, but
 discoveries in their tests cannot change what it publishes.
 
@@ -578,8 +578,8 @@ Services and configuration
   that need no tests complete. Equivalent call bindings, including different call syntax, agree;
   contradictory final bindings fail. Check default and keyword behavior against the reference.
 * Deliver job-specific configuration through the existing isolated subsystem before resolving
-  dependencies. Use job-local probe state for cached instances and partials. Service parameters in tests
-  need only service injection; that does not require implementing general fixtures.
+  dependencies. Use job-local probe state for cached instances and partials. Tests can request
+  services by parameter name before fixture support is available.
 * Compose configuration by controller and actual key. Document how the reference default dictionary
   controller and explicit controllers map to record, typed-dict and data-dict configurations. Config-only
   declarations can be collected at import; bind configuration before service arguments. A missing
@@ -590,6 +590,20 @@ Services and configuration
   or multiple yields and teardown failures without losing a primary execution error. Generator
   factories remain caller-owned. Async factories can return awaitables; async object-service and
   generator lifecycles need an explicit compatibility decision.
+
+Test fixtures
+~~~~~~~~~~~~~
+
+Tests can request fixtures defined in the test module or imported through ``fixtures``
+(see `Modules`_). ``@mark.fixture.obj`` supplies the object itself, even when it is
+callable. ``@mark.fixture`` uses object or factory inference. Fixtures can depend on
+other fixtures and services in the same job subsystem.
+
+Fixture declarations must remain available when a worker reuses a cached module.
+Keep them separate from published constructors: neither test nor fixture modules
+contribute resources of their own. Each test attempt gets fresh fixture state.
+Share each fixture object within that attempt and finalize generator fixtures
+alongside services in reverse construction order, including on failure or retry.
 
 Actors and runtime checks
 ~~~~~~~~~~~~~~~~~~~~~~~~~

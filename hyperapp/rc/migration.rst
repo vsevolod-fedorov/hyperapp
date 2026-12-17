@@ -1,7 +1,7 @@
-RC migration: markers, probes, constructors, services and actors
-----------------------------------------------------------------
+RC migration: markers, probes, constructors, services, fixtures and actors
+--------------------------------------------------------------------------
 
-Work on ``master``. Compare service and actor behavior with the ``commands-1`` tag
+Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
 the remaining work and gives acceptance criteria. **Next: S5a.**
 
@@ -42,8 +42,8 @@ For generated output, compare exact YAML and compile again with that output pres
 require byte-identical files. Check loadability separately with the runtime resource
 loader. Run stateful cases with one and four workers. From S5a onward, load and invoke
 generated services and actors in a fresh runtime without probes.
-General fixtures, ``ctx_actor``, UI markers and the legacy ``System``, ``SystemJob``
-and cache infrastructure are outside this migration.
+``ctx_actor``, UI markers and the legacy ``System``, ``SystemJob`` and cache
+infrastructure are outside this migration.
 
 S5a — Object services and provider identity
 +++++++++++++++++++++++++++++++++++++++++++
@@ -127,6 +127,8 @@ these rules.
 Verify progress and no-progress cases, test-module import retries, test execution
 retries, failure after a partial discovery, worker reuse and fresh-runtime invocation.
 Check that neither configuration nor failed call observations leak into the next job.
+In ``rc.sh``, ``base/pick_refs.tests.dyn.py:test_service`` should now receive the
+manual ``pick_refs`` service. ``bundler.tests`` still needs fixtures (S8b).
 
 S7 — Configuration controllers
 ++++++++++++++++++++++++++++++
@@ -140,8 +142,8 @@ services, layered manual and generated configuration, and runtime reload. Distin
 a typed registry miss from ordinary missing data using resolver context, not an
 arbitrary internal ``ConfigKeyError``. List remaining unsupported variants explicitly.
 
-S8 — Generator service lifecycle
-++++++++++++++++++++++++++++++++
+S8a — Generator service lifecycle
++++++++++++++++++++++++++++++++++
 
 Add synchronous generator object adapters. Identify the owner separately for a
 worker job and an application subsystem. Cache the first yield and finalize exactly
@@ -152,6 +154,27 @@ Verify normal application shutdown and successful, failed and incomplete jobs.
 Diagnose zero or multiple yields and teardown errors. A finalizer failure vetoes
 publication without hiding the primary error. Decide async object and generator
 compatibility separately from factories returning awaitables.
+
+S8b — Test fixtures
++++++++++++++++++++
+
+Start with fixtures declared in the test module. Support ``@mark.fixture.obj``
+for injected objects and ``@mark.fixture`` for inferred objects and factories.
+Resolve fixture and service dependencies through the S6 job subsystem. Define
+name precedence and diagnose missing, ambiguous and cyclic dependencies. Compare
+``ctl=``, configuration fixtures and async behavior with ``commands-1`` and
+document compatibility decisions.
+
+Support shared fixtures through ``fixtures`` imports. Propagate fixture roles
+from local tests through fixture imports at the project first-import barrier.
+Reject mixed use as ordinary or tested code. Verify that foreign imports cannot
+reclassify a provider and fixture modules never get compiled targets or output.
+
+Verify nested dependencies, reuse within a test and isolation across tests,
+retries and cached imports. Exercise S8a teardown on success, failure and
+incomplete attempts. With one and four workers, require ``rc.sh`` to exit zero
+with all ``bundler.tests`` and ``pick_refs.tests`` tests passing and no generated
+files in the bootstrap projects.
 
 S9 — Typed and untyped actors
 +++++++++++++++++++++++++++++
@@ -175,6 +198,6 @@ on the actual subclass, bound probe unwrapping, cached reuse and equivalent call
 with defaults and keywords. Compare declared-type behavior with ``commands-1`` and
 reassess legacy bootstrap-registry restrictions against current registries.
 
-Run the marker, probe, constructor, service and actor suites, including the worker,
+Run the marker, probe, constructor, service, fixture and actor suites, including the worker,
 second-pass and fresh-runtime checks above. Audit ``design.rst`` against observed
 behavior and record remaining compatibility gaps.
