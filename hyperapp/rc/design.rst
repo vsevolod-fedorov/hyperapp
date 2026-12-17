@@ -137,8 +137,9 @@ Boot services
 Boot service is imported as ``services.<service name>``, usually by ``from .services import (...)``.
 Boot services are the builtin ones, loaded resources ``builtin:service:<name>``, resolved from the start;
 they are the same for all modules. Like types, all are given to import recorders up front, so using one never
-makes an import attempt or a test run incomplete; only ones used get to module resources, and ones used only
-in functions are found only when local tests call them (``boot_service_import``).
+makes an import attempt or a test run incomplete. RC records the lookup, not the call:
+``from .services import web`` at module scope records ``web`` even if only a function
+calls ``web.summon`` (``boot_service_import``).
 Boot service not found fails the importing target (``boot_service_import_missing``).
 
 Markers
@@ -568,8 +569,12 @@ Services and configuration
 
 * Start with synchronous, zero-argument object services. ``@mark.service`` and ``@mark.service()``
   return the original function. Emit the attribute, service type and instance, an actor with its object
-  adapter, and a registration in the project's service registry. Index manual providers from their
-  runtime resources and configuration, not from hand-written probe wrappers. Use provider Paths;
+  adapter, and a registration in the project's service registry. Declaration does not invoke the
+  function. These services can be emitted without tests, under the usual module import rules:
+  to include a type such as ``htypes.settings.defaults``, look it up at module scope or exercise
+  the lookup in a local test. Importing the ``htypes`` namespace alone does not record the type.
+* Index manual providers from runtime resources and configuration, not from hand-written
+  probe wrappers. Use provider Paths;
   distinguish missing, ambiguous and known-but-not-ready providers. Check the runtime
   registration key as well: distinct Paths can yield equal service types. Independent
   providers used together must not silently replace each other when layers are merged.
@@ -580,6 +585,11 @@ Services and configuration
   a missing provider or make the match ambiguous. Services needing no tests can still
   complete. Equivalent call bindings, including different call syntax, agree;
   contradictory final bindings fail. Check default and keyword behavior against the reference.
+* Dependent jobs can use a completed provider before the project writes any files. The master
+  builds its resources and registrations in memory from the final module and accepted constructors.
+  Job configuration and generated output use the same construction logic. Only complete contributions
+  may reach dependent jobs. A local test can still use a probe for its own tested module without
+  waiting for that module to complete.
 * Deliver job-specific configuration through the existing isolated subsystem before resolving
   dependencies. Use job-local probe state for cached instances and partials. Tests can request
   services by parameter name before fixture support is available.
@@ -610,6 +620,11 @@ contribute resources of their own. Each test attempt gets fresh fixture state.
 Share each fixture object within that attempt and finalize generator fixtures
 alongside services in reverse construction order, including on failure or retry.
 
+Configuration fixtures supply test-specific service configuration in the job subsystem.
+Their interface and merge rules are open. The ``commands-1`` distinction between
+``@mark.config_fixture`` and ``@mark.config_template_fixture`` is not a compatibility
+requirement.
+
 Actors and runtime checks
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -620,7 +635,10 @@ report a missing typed entry in that context. Emit a runtime ``system.actor`` wi
 and registrations in the registry's configuration. Multiple discovered types must coexist.
 
 Method actors must preserve descriptor order, bound receivers and the actual subclass's attribute path
-for inherited methods. Check declared types against the reference actor behavior; ``ctx_actor``, UI
-markers and the legacy ``System``/``SystemJob`` are outside this migration. Verify generated services
-and actors by loading and invoking them in a fresh runtime without probes, as well as by comparing
-second-pass output and running stateful cases with one and several workers.
+for inherited methods. Check declared types against the reference actor behavior. Initialization
+hooks (``@mark.init_hook``), ``ctx_actor``, UI markers and the legacy ``System``/``SystemJob``
+are outside this migration.
+
+Verify generated services and actors by loading and invoking them in a fresh runtime without
+probes, as well as by comparing second-pass output and running stateful cases with one and
+several workers.

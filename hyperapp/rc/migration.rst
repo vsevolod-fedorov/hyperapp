@@ -45,8 +45,8 @@ For generated output, compare exact YAML and compile again with that output pres
 require byte-identical files. Check loadability separately with the runtime resource
 loader. Run stateful cases with one and four workers. From S5a onward, load and invoke
 generated services and actors in a fresh runtime without probes.
-``ctx_actor``, UI markers and the legacy ``System``, ``SystemJob`` and cache
-infrastructure are outside this migration.
+Initialization hooks (``@mark.init_hook``), ``ctx_actor``, UI markers and the
+legacy ``System``, ``SystemJob`` and cache infrastructure are outside this migration.
 
 S5a — Object services and provider identity
 +++++++++++++++++++++++++++++++++++++++++++
@@ -63,6 +63,12 @@ Use the real base system and adapter resources. The marker-only base subset in
 and actor in memory for ``setup_system`` until S5b. Check the selected implementation,
 reuse within one subsystem and isolation across subsystems. A manual YAML registration
 referring to generated roots would violate the input rules.
+
+Keep ordinary import discovery. Declaring a service does not run its body.
+Verify that a type bound at module scope is emitted without tests. For a type
+looked up only in the service body, check that it is absent without local tests
+and included when a local test calls the function. Invoke both working variants
+in a fresh runtime.
 
 Before choosing configuration representations, check the controller inventory in
 S7. Zero-argument services need no controller; defer the detailed mapping to S7.
@@ -135,6 +141,13 @@ Track application requirements by provider across attempts, separately from Pyth
 imports. ``services.*`` still denotes boot services. Resolve names in the provider's
 visibility scope and distinguish missing, ambiguous, pending and failed providers.
 
+Make a completed provider's resources and registrations available to dependent
+jobs before ``build_resource_tree`` runs. Build them in memory from the final
+module and accepted constructors, using the same logic as for generated output.
+Pass the required pieces to jobs without waiting for project output or reading
+generated YAML. Check that a construction failure blocks dependent jobs without
+exposing partial registrations.
+
 Drive the target graph with controlled results before requiring end-to-end injection.
 Verify manual and compiled chains, two modules tested together, late discovery
 of a first or competing provider, failed discovery, cycles and foreign consumers.
@@ -163,6 +176,8 @@ these rules.
 
 Verify progress and no-progress cases, test-module import retries, test execution
 retries, failure after a partial discovery, worker reuse and fresh-runtime invocation.
+Compare the service selected in a dependent job with the one selected after
+reloading the generated configuration.
 Check that neither configuration nor failed call observations leak into the next job.
 In ``rc.sh``, ``base/pick_refs.tests.dyn.py:test_service`` should now receive the
 manual ``pick_refs`` service. ``bundler.tests`` still needs fixtures (S8b).
@@ -206,8 +221,13 @@ Start with fixtures declared in the test module. Support ``@mark.fixture.obj``
 for injected objects and ``@mark.fixture`` for inferred objects and factories.
 Resolve fixture and service dependencies through the S6 job subsystem. Define
 name precedence and diagnose missing, ambiguous and cyclic dependencies. Compare
-``ctl=``, configuration fixtures and async behavior with ``commands-1`` and
-document compatibility decisions.
+``ctl=`` and async behavior with ``commands-1`` and document compatibility decisions.
+
+Design configuration fixtures around the current controllers and job subsystem.
+Use ``commands-1`` for examples of what tests need, without requiring the same
+markers or a split between resolved values and templates. Define how test
+configuration augments or overrides service configuration, what crosses the
+worker boundary and how each attempt stays isolated.
 
 Carry serialized fixture declarations from successful imports to the master and
 on to test jobs. The test module's markers are inactive during test execution,

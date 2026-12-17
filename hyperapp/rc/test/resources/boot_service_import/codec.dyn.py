@@ -8,6 +8,6 @@ from .services import (
 origin_ref = mosaic.put(htypes.sample.point(x=0, y=0))
 
 
-# Uses web only when called, so only a test run finds it is used.
+# The module-level import already records web, even though only load calls it.
 def load(ref):
     return web.summon(ref)
