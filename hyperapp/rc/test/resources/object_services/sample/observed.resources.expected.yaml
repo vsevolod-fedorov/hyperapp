@@ -1,0 +1,38 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  observed.module:
+    type: builtin:type:python_module
+    value:
+      module_name: observed
+      file_name: observed.dyn.py
+      imports:
+        pyobj:
+          code.base.mark: base:mark:mark.module
+          htypes.settings.defaults: settings.t:defaults
+        raw: {}
+
+  observed.observed.attr:
+    type: builtin:type:attribute
+    value:
+      object: observed.module
+      attr_name: observed
+
+  observed.service:
+    type: observed.service.t
+    value: {}
+
+  observed.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: observed.observed.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  observed.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: observed
+      base: null
+      fields: {}

@@ -65,4 +65,5 @@ definitions:
   rc_constructor_creg.config:
     type: base:system/system.t:typed_item_list
     value:
-      items: {}
+      items:
+        service_constructor.t:service: service_constructor:ServiceConstructor.from_piece.actor

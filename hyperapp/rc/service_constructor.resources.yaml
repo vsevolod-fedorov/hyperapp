@@ -6,8 +6,54 @@ definitions:
       module_name: service_constructor
       file_name: service_constructor.dyn.py
       imports:
-        pyobj: {}
-        raw: {}
+        pyobj:
+          htypes.builtin.attribute: builtin:type:attribute
+          htypes.builtin.record_mt: builtin:type:record_mt
+          htypes.service_constructor.service: service_constructor.t:service
+          htypes.system.service_actor: base:system/system.t:service_actor
+          services.mosaic: builtin:service:mosaic
+          services.pyobj_creg: builtin:service:pyobj_creg
+          code.constructor: constructor:constructor.module
+          code.marker_utils: marker_utils:marker_utils.module
+          code.path: path:path.module
+          code.resource_name: base:resource/name:name.module
+        raw:
+          data.service_object_adapter: base:system/adapter:service_object.adapter
+
+  service.marker:
+    type: job/import_to_req:import_prefix.t
+    value: [service]
+
+  service_marker.attr:
+    type: builtin:type:attribute
+    value:
+      object: service_constructor.module
+      attr_name: service_marker
+
+  service_marker.actor:
+    type: base:system/system.t:actor
+    value:
+      fn: service_marker.attr
+      service_params:
+        collector: ctr_collector:ctr_collector.service
+
+  ServiceConstructor.attr:
+    type: builtin:type:attribute
+    value:
+      object: service_constructor.module
+      attr_name: ServiceConstructor
+
+  ServiceConstructor.from_piece.attr:
+    type: builtin:type:attribute
+    value:
+      object: ServiceConstructor.attr
+      attr_name: from_piece
+
+  ServiceConstructor.from_piece.actor:
+    type: base:system/system.t:actor
+    value:
+      fn: ServiceConstructor.from_piece.attr
+      service_params: {}
 
   service_type_resource_name.attr:
     type: builtin:type:attribute

@@ -1,4 +1,5 @@
 import logging
+import multiprocessing
 from pathlib import Path
 from textwrap import dedent
 
@@ -9,6 +10,7 @@ from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.workspace import Workspace
 
 from worker_job_support import worker
+import service_runtime
 
 TEST_DIR = Path(__file__).parent.resolve()
 RESOURCES_ROOT = TEST_DIR / 'resources'
@@ -62,10 +64,16 @@ def _check_result(result, expected_states, expected_errors, expected_cycles):
     assert result.cycles == expected_cycles
 
 
-def _workspace(workspace_name):
+def _workspace(workspace_name, *, full_base=False):
     workspace = Workspace.from_yaml_file(RESOURCES_ROOT / workspace_name / 'workspace.yaml')
     project_to_tree = workspace.load_file_tree()
-    if 'base' in project_to_tree:
+    if full_base:
+        # Include the actual runtime and all its registrations, without running base's own tests.
+        project_to_tree['base'] = {
+            path: data for path, data in project_to_tree['base'].items()
+            if not path[-1].endswith('.tests.dyn.py')
+            }
+    elif 'base' in project_to_tree:
         # Marker workspaces need only code.mark from the host base project; compiling the whole
         # project would pull in features unrelated to these focused workspaces.
         project_to_tree['base'] = {
@@ -92,11 +100,11 @@ def _load_resources(workspace, tree):
 
 def _compile_and_check(
         workspace_name, expected_states=None, expected_errors=None, expected_cycles=None,
-        worker_count=DEFAULT_WORKER_COUNT, expected_constructors=None):
+        worker_count=DEFAULT_WORKER_COUNT, expected_constructors=None, runtime_check=None):
     expected_states = expected_states or {}
     expected_errors = expected_errors or {}
     expected_cycles = expected_cycles or []
-    workspace, project_to_tree = _workspace(workspace_name)
+    workspace, project_to_tree = _workspace(workspace_name, full_base=runtime_check is not None)
     expected_tree = _expected_tree(project_to_tree)
     # Single boot: dyn modules from one boot can not be imported again by another in the same process.
     compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
@@ -110,6 +118,13 @@ def _compile_and_check(
     assert result.resource_tree == expected_tree, result.errors
     _check_result(result, expected_states, expected_errors, expected_cycles)
     _check_constructors(result, expected_constructors)
+    if runtime_check:
+        process = multiprocessing.get_context('spawn').Process(
+            target=runtime_check, args=(workspace.projects, updated_tree))
+        process.start()
+        process.join()
+        assert process.exitcode == 0
+    return result
 
 
 def _check_constructors(result, expected):
@@ -119,6 +134,25 @@ def _check_constructors(result, expected):
         str(path): {piece.key: piece.value for piece in pieces}
         for path, pieces in result.constructors.items()
         } == expected
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_object_services(worker_count):
+    states = {'test/sample/observed.tests/test_observed': 'resolved'}
+    _compile_and_check(
+        'object_services', states, worker_count=worker_count, runtime_check=service_runtime.check_objects)
+
+
+def test_unsupported_services():
+    errors = {
+        'import/sample/params/1': 'synchronous zero-argument non-generator function: params',
+        'import/sample/coroutine/1': 'synchronous zero-argument non-generator function: coroutine',
+        'import/sample/generator/1': 'synchronous zero-argument non-generator function: generator',
+        'import/sample/async_generator/1': 'synchronous zero-argument non-generator function: async_generator',
+        'import/sample/method/1': 'requires a free function: Example.method',
+        'import/sample/options/1': '@mark.service does not support options',
+        }
+    _compile_and_check('unsupported_services', expected_errors=errors, expected_constructors={})
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])

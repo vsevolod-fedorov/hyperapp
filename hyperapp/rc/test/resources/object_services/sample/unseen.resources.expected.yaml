@@ -1,0 +1,37 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  unseen.module:
+    type: builtin:type:python_module
+    value:
+      module_name: unseen
+      file_name: unseen.dyn.py
+      imports:
+        pyobj:
+          code.base.mark: base:mark:mark.module
+        raw: {}
+
+  unseen.service:
+    type: unseen.service.t
+    value: {}
+
+  unseen.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: unseen.unseen.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  unseen.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: unseen
+      base: null
+      fields: {}
+
+  unseen.unseen.attr:
+    type: builtin:type:attribute
+    value:
+      object: unseen.module
+      attr_name: unseen

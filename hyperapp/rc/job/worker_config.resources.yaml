@@ -43,4 +43,5 @@ definitions:
   marker_registry.config:
     type: base:system/system.t:data_item_list
     value:
-      items: {}
+      items:
+        :service_constructor:service.marker: :service_constructor:service_marker.actor

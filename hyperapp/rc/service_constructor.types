@@ -1,0 +1,5 @@
+from path import path
+
+service = record:
+  path: path
+  name: string

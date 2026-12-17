@@ -1,0 +1,62 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  objects.module:
+    type: builtin:type:python_module
+    value:
+      module_name: objects
+      file_name: objects.dyn.py
+      imports:
+        pyobj:
+          code.base.mark: base:mark:mark.module
+          htypes.settings.defaults: settings.t:defaults
+        raw: {}
+
+  objects.primary.attr:
+    type: builtin:type:attribute
+    value:
+      object: objects.module
+      attr_name: primary
+
+  objects.secondary.attr:
+    type: builtin:type:attribute
+    value:
+      object: objects.module
+      attr_name: secondary
+
+  primary.service:
+    type: primary.service.t
+    value: {}
+
+  primary.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: objects.primary.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  primary.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: primary
+      base: null
+      fields: {}
+
+  secondary.service:
+    type: secondary.service.t
+    value: {}
+
+  secondary.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: objects.secondary.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  secondary.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: secondary
+      base: null
+      fields: {}
