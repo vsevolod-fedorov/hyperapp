@@ -332,6 +332,7 @@ def test_root_collision(worker_count):
         'module/compiled/broken/subject': 'resolved',
         'project/broken': 'failed',
         'project/consumer': 'failed',
+        'project/downstream': 'failed',
         'project/independent': 'resolved',
         }
     errors = {
@@ -340,6 +341,7 @@ def test_root_collision(worker_count):
             " builtin.record_mt(module_name='subject', name='same', base=None, fields=())"
             " and builtin.record_mt(module_name='subject', name='same', base=ref("),
         'project/consumer': "Unavailable generated resources from ['broken']",
+        'project/downstream': "Unavailable generated resources from ['consumer']",
         }
     _compile_and_check('root_collision', states, errors, worker_count=worker_count)
 

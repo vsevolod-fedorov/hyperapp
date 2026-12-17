@@ -9,6 +9,11 @@ projects:
     local_name: consumer
     imports:
       lib: broken
+  downstream:
+    path: downstream
+    local_name: downstream
+    imports:
+      consumer: consumer
   independent:
     path: independent
     local_name: independent

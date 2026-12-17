@@ -28,8 +28,7 @@ def build_resource_tree(resource_namer, dump_resource_module, projects, resource
     namer = resource_namer(projects, resources, roots)
 
     output = {}
-    owners = {tgt.project_name: tgt for tgt in project_tgts}
-    dependencies = {}  # Project name -> projects whose generated files its output references.
+    dependencies = {}  # Project target -> projects whose generated files its output references.
     for project in project_tgts:
         if not project.compiled_modules or project.state != TargetState.RESOLVED:
             continue
@@ -43,9 +42,9 @@ def build_resource_tree(resource_namer, dump_resource_module, projects, resource
             project.output_failed(x)
             continue
         output[project.project_name] = tree
-        dependencies[project.project_name] = deps
-    failed = _propagate_output_failures(owners, dependencies)
-    return {project: tree for project, tree in output.items() if project not in failed}
+        dependencies[project] = deps
+    _propagate_output_failures(output, dependencies)
+    return output
 
 
 def _project_roots(project):
@@ -71,14 +70,12 @@ def _dump_resource_file(dump_resource_module, projects, namer, roots, tgt, deps)
     # piece in a different project while finding the local definitions.
     def name_of(piece, import_name):
         provider = module_imports.get(import_name)
-        if provider is None:
-            name = namer.name_of(piece, location)
-        elif provider.location in roots:
-            name = namer.name_of(piece, provider.location)
-        else:
-            name = provider.module_resource_name
-        if name[0] != tgt.path.project and name[:2] in roots:
-            deps.add(name[0])
+        if provider and provider.location not in roots:
+            return provider.module_resource_name
+        name = namer.name_of(piece, provider.location if provider else location)
+        project, path, _ = name
+        if project != tgt.path.project and (project, path) in roots:
+            deps.add(project)
         return name
 
     for name, piece in sorted(definitions.items()):
@@ -87,14 +84,14 @@ def _dump_resource_file(dump_resource_module, projects, namer, roots, tgt, deps)
     return f'{AUTO_GEN_LINE}\n\n{text}'.encode()
 
 
-# A withheld file can invalidate an entire chain of otherwise successful projects.
-def _propagate_output_failures(owners, dependencies):
-    failed = {project for project, tgt in owners.items() if tgt.state != TargetState.RESOLVED}
+# Check a whole round against the same available files so the diagnostic
+# doesn't depend on whether a provider was visited before its consumer.
+def _propagate_output_failures(output, dependencies):
     while True:
-        blocked = {project for project, deps in dependencies.items() if deps & failed} - failed
-        if not blocked:
-            return failed
-        for project in sorted(blocked):
-            missing = sorted(dependencies[project] & failed)
-            owners[project].output_failed(RuntimeError(f"Unavailable generated resources from {missing}"))
-        failed.update(blocked)
+        available = set(output)
+        for project, deps in dependencies.items():
+            if project.project_name in available and (missing := deps - available):
+                project.output_failed(RuntimeError(f"Unavailable generated resources from {sorted(missing)}"))
+                del output[project.project_name]
+        if len(output) == len(available):
+            return

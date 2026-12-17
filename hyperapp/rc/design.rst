@@ -506,13 +506,16 @@ into its own file, where the source would be missing. ``test_constructor_failure
 in ``test/test_rc.py`` checks that a partially yielded type cannot claim a placement in the failed
 project when another project needs the same type.
 
-Naming and dumping run before the final target states are reported. A name clash fails the owning project and ``all``,
-giving the full name and both pieces. RC withholds that project's files and any output referring
-to those withheld files. Independent projects still publish their files.
+Naming and dumping finish before RC reports final target states. A name clash fails the owning
+project and ``all``, giving the full name and both pieces. RC withholds the entire project's files,
+then removes outputs referring to unavailable generated files until all remaining references are
+satisfied. Each round reports the missing providers together, independent of project order.
 
 Code imports keep their resolved provider Path per Python binding until the file is dumped.
 Two imports of identical modules can therefore name different providers in the same file
-(`equal_roots <test/resources/equal_roots/>`_). The dumper uses the referrer's project aliases.
+(`equal_roots <test/resources/equal_roots/>`_). A manual import uses the provider's loaded module
+name; a generated import gets its name at the provider's location. The dumper uses the referrer's
+project aliases.
 Only references actually written to generated files propagate output failures. In
 `classification_projects <test/resources/classification_projects/>`_, ``downstream`` imports
 ``sample``'s helper and cannot publish after ``sample`` fails a test. ``independent`` sees the
@@ -540,7 +543,7 @@ a service before its own type (``boot/resource/test/test_resource_module_loader.
 The test-only ``mark.test.root`` probe exercises import and test contributions and shared
 children in `multiple_roots <test/resources/multiple_roots/>`_.
 `root_collision <test/resources/root_collision/>`_ checks that different records deriving the same
-name fail publication without suppressing an independent project's file.
+name block the provider, its consumer and a downstream importer, while an independent project publishes.
 
 Tests compare exact output bytes and compile again with the files present. Separately, they
 load the output with the normal runtime resource loader, which resolves every definition.
