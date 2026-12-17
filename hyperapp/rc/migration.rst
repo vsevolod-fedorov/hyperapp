@@ -3,7 +3,8 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: S5a.**
+the remaining work and gives acceptance criteria. **Next: S5a — compile and invoke
+one zero-argument service.**
 
 Completed foundation
 ++++++++++++++++++++
@@ -13,16 +14,18 @@ Completed foundation
 * S3 (``9ee7c28b9``): constructor collection, cached declaration replay, successful-result
   transport and atomic acceptance on the master. ``CompiledModuleTarget.constructors``
   exposes the accepted constructors for one provider.
-* S4: multiple resource roots per location, including constructor contributions after
-  local tests, deterministic placement, project-owned output errors and ``record_mt``
-  round trips. RC ignores previous output, so a repaired consumer can rebuild after
-  a provider removes a root.
+* S4 (``7750a0330`` through ``1ddec65dc``): multiple roots per location, constructor
+  contributions after local tests, deterministic placement, project-owned output
+  errors and ``record_mt`` round trips. RC ignores previous output, so a repaired
+  consumer can rebuild after a provider removes a root.
   See `Resource output <design.rst#resource-output>`_ and the ``multiple_roots``,
   ``equal_roots``, ``root_collision`` and ``output_recovery`` workspaces.
 
-Later changes enforce module-scope imports in tests (``b33576bfd``, ``1f3185243``)
-and route the build through the owning projects (``c7f4dc44c``). A failed consumer
-project must not suppress a successful provider project's output.
+Module-scope import checks (``b33576bfd``, ``1f3185243``) and project ownership
+(``c7f4dc44c``) precede S4. Its follow-ups protect manual files, validate aliases
+and reserve ``.t``. ``resource_output.dyn.py`` now runs the constructor hooks and
+tracks dependencies from references actually written (``8befbfed2``, ``b1a13b364``).
+A failed consumer project must not suppress a successful provider project's output.
 
 Working rules
 +++++++++++++
@@ -48,50 +51,74 @@ infrastructure are outside this migration.
 S5a — Object services and provider identity
 +++++++++++++++++++++++++++++++++++++++++++
 
-Before choosing configuration representations, inventory the default ``DictConfigCtl``
-and explicit ``ctl=`` uses at ``commands-1``. Include type keys, list structures,
-data values and their combinations, flat lists, records and custom data-service
-controllers. Record mappings to current controllers and gaps in ``design.rst``.
-Implement general controller support in S7.
+First prove the production path with a module that has no tests. Register
+``@mark.service`` and ``@mark.service()`` for synchronous zero-argument free
+functions. Declare the constructor at import, return the original function and
+register its decoder. Emit the attribute, service type, service and ``service_actor``
+using the loaded object adapter. S4 names the type; supply naming for the service
+instance and actor. Verify two services in one file and diagnose unsupported forms.
 
-Support ``@mark.service`` and ``@mark.service()`` on synchronous zero-argument object
-services. Return the original function. Emit the attribute, service type, service
-and ``service_actor`` with its object adapter. Index manual providers from runtime
-resources and configuration, including configuration files without module targets.
-Define name visibility across project imports, ambiguity and duplicate handling.
-Do not require hand-written probe configurations.
+Use the real base system and adapter resources. The marker-only base subset in
+``test/test_rc.py`` is insufficient. In a fresh process, register the reloaded type
+and actor in memory for ``setup_system`` until S5b. Check the selected implementation,
+reuse within one subsystem and isolation across subsystems. A manual YAML registration
+referring to generated roots would violate the input rules.
 
-Verify stable provider identity, missing and duplicate manual providers, aliases
-and cross-project visibility. Invoke the generated service through ``setup_system``
-with an explicit test registration until S5b generates that registration.
+Before choosing configuration representations, check the controller inventory in
+S7. Zero-argument services need no controller; defer the detailed mapping to S7.
+
+Then index manual and compiled providers. Define which manual configuration layers
+are active, including files without module targets. Use their actual registrations;
+do not require hand-written probe configurations. Verify local and imported name
+visibility, missing and duplicate manual providers, ambiguity and intentional overrides.
+
+Check three distinct identities: provider Path and declaration key, visible service
+name, and runtime ``service_creg`` type key. Two aliases can name one provider.
+Conversely, two projects with ``widget`` in ``widget.dyn.py`` can produce equal
+zero-field service types: the loader uses the file stem, and the last typed entry
+wins. Exercise both layer orders. Independent providers used together must either
+remain distinguishable or produce a diagnostic naming both; do not reject providers
+merely because unrelated projects define the same service.
 
 S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
 
-Generate project ``service_creg`` registrations. Decide where compiler-owned
-configuration lives, how it composes with manual configuration and how RC recognizes
-its output path without a matching source. Keep the missing-source error for arbitrary
-orphaned generated files.
+Generate project ``service_creg`` registrations. Specify who passes the generated
+``system_config`` to ``setup_system`` and in what order relative to manual layers.
+Loading definitions alone does not activate a layer. Recheck S5a lookup without
+the in-memory registration, including manual/generated conflicts.
 
-Define what replaces a file when its last contribution disappears. The CLI currently
-writes only returned files; omission alone leaves stale registrations on disk.
-Limit replacement or removal to compiler-owned output of successful projects.
+Choose a compiler-owned location and reserve it before loading inputs, even on a
+clean build. Apply the same manual-reference and stale-output rules as for module
+files. Protect manual files and dyn sources at that location. Keep the missing-source
+error for arbitrary orphaned generated files. Include configuration roots in naming
+and output failure propagation; test a dependency written only by configuration.
 
-Verify fresh runtime lookup using generated configuration alone, coexistence with
-manual configuration, adding and removing services between builds, removal of the
-last registration, and a subsequent clean reload. Exercise the CLI on disk: failed
-projects retain their previous files while independent successful projects update.
+Choose an empty replacement or explicit removal when the last contribution
+disappears. Omission leaves stale files: the CLI only writes returned bytes and
+``build_resource_tree`` skips projects without compiled modules. Cover a successful
+project with no remaining output and a compiled module becoming a test. Preserve
+manual files and the previous output of failed projects.
+
+Exercise the CLI on disk: add and remove services while an independent project
+fails, repair it and reload. Compare the effective registrations with a clean build.
 
 S6a — Service bindings
 ++++++++++++++++++++++
 
-Implement service parameter splitting and lazy object versus factory inference in
-concrete service probes. Compare defaults, positional and keyword calls with
-``commands-1`` before defining supported signatures. Cache instances and partials
-in ``probe.state``. Normalize equivalent bindings before constructor comparison.
+Keep the decorated function callable as written. As at ``commands-1``, exercise
+parameter splitting and lazy object versus factory inference through a resolved
+service probe, not an ordinary Python call to that function. Compare defaults,
+positional and keyword calls with the reference before defining supported
+signatures. Cache instances and partials in ``probe.state``. Normalize equivalent
+bindings before constructor comparison.
 
-Verify object and factory calls, equivalent rediscovery through different call
-syntax, conflicting final bindings and reuse of a cached wrapper across jobs.
+Keep the import declaration distinct from the final binding: S3 rejects changed
+payloads for the same key. Define the outcome for a declared service whose binding
+is never observed. Verify object and factory calls, equivalent rediscovery through
+different call syntax, conflicting final bindings and cached reuse across jobs.
+Check the emitted adapter order against the runtime using explicit dependencies;
+automatic discovery and test injection follow in S6b and S6c.
 
 S6b — Provider dependencies and readiness
 +++++++++++++++++++++++++++++++++++++++++
@@ -100,16 +127,18 @@ Represent provider availability, known constructors and complete resources only
 where callers need distinct readiness conditions. A local tested module can supply
 a recorded probe without waiting for its own tests. Services needing no test must
 still complete. The project first-import barrier decides module roles; it does not
-prove that all providers are known. Allow relevant import retries before diagnosing
-a missing provider.
+prove that all providers are known. Define which outstanding imports and retries can
+still change each lookup. Do not report a missing provider while one can still appear,
+or finalize a match while a competing declaration could make it ambiguous.
 
 Track application requirements by provider across attempts, separately from Python
 imports. ``services.*`` still denotes boot services. Resolve names in the provider's
 visibility scope and distinguish missing, ambiguous, pending and failed providers.
 
-Verify manual and compiled dependency chains, two modules tested together, late
-provider discovery, failed discovery, cycles and foreign consumers. Vary result
-order to check that readiness and diagnostics do not depend on worker scheduling.
+Drive the target graph with controlled results before requiring end-to-end injection.
+Verify manual and compiled chains, two modules tested together, late discovery
+of a first or competing provider, failed discovery, cycles and foreign consumers.
+Vary result order to check that readiness and diagnostics are independent of scheduling.
 
 S6c — Job configuration, injection and retries
 ++++++++++++++++++++++++++++++++++++++++++++++
@@ -118,7 +147,15 @@ Extend ``subsystem_factory`` to compose job configuration before resolving servi
 preserving the pre-seeded probe context. Merge contributions by actual configuration
 keys. Inject services into test parameters through this subsystem.
 
+Keep application configuration out of the Python import recorder. Define layer
+order explicitly: ``sorted_cfg_items`` sorts by content hash, not precedence.
+Verify that an application-only change reaches a cached probe in a fresh job.
+
 Retry an incomplete job only when an application requirement can advance it.
+Carry the blocking requirement through both import and test results. Give successive
+test attempts distinct identities under the same test alias; a superseded incomplete
+attempt must not fail the project.
+
 Keep requirements through retries and success, but publish constructors only from
 a successful job. A new code import discovered during a test remains an error;
 ``htypes`` must be imported at module scope. Do not use ``is_preloaded`` to bypass
@@ -133,7 +170,14 @@ manual ``pick_refs`` service. ``bundler.tests`` still needs fixtures (S8b).
 S7 — Configuration controllers
 ++++++++++++++++++++++++++++++
 
-Use the S5a inventory to implement the default configuration contract, controller
+Map the ``commands-1`` controllers to current ones in ``design.rst``. Of 80
+``@mark.service`` declarations in ``*.dyn.py``, 60 use the default ``DictConfigCtl``
+(11 take ``config``) and 20 specify ``ctl=``. Check one-way keys and lazy actor
+values in the default, type keys, list structures, data values and combinations,
+flat lists, records and ``data_service_config_ctl()``. Compare key conversion,
+value resolution and merge semantics, not just container shapes.
+
+Use that inventory to implement the default configuration contract, controller
 registration and config-only declarations collected at import. Bind configuration
 before service arguments. Merge layers according to each controller's semantics.
 
@@ -155,8 +199,8 @@ Diagnose zero or multiple yields and teardown errors. A finalizer failure vetoes
 publication without hiding the primary error. Decide async object and generator
 compatibility separately from factories returning awaitables.
 
-S8b — Test fixtures
-+++++++++++++++++++
+S8b — Local test fixtures
++++++++++++++++++++++++++
 
 Start with fixtures declared in the test module. Support ``@mark.fixture.obj``
 for injected objects and ``@mark.fixture`` for inferred objects and factories.
@@ -165,30 +209,58 @@ name precedence and diagnose missing, ambiguous and cyclic dependencies. Compare
 ``ctl=``, configuration fixtures and async behavior with ``commands-1`` and
 document compatibility decisions.
 
-Support shared fixtures through ``fixtures`` imports. Propagate fixture roles
-from local tests through fixture imports at the project first-import barrier.
-Reject mixed use as ordinary or tested code. Verify that foreign imports cannot
-reclassify a provider and fixture modules never get compiled targets or output.
+Carry serialized fixture declarations from successful imports to the master and
+on to test jobs. The test module's markers are inactive during test execution,
+and S3 excludes its constructors from publication. Resolve fixture functions in
+the receiving worker. Verify both cached reuse and a test running on a different
+worker from its import. Never publish fixture declarations as application resources.
 
 Verify nested dependencies, reuse within a test and isolation across tests,
 retries and cached imports. Exercise S8a teardown on success, failure and
-incomplete attempts. With one and four workers, require ``rc.sh`` to exit zero
-with all ``bundler.tests`` and ``pick_refs.tests`` tests passing and no generated
-files in the bootstrap projects.
+incomplete attempts.
 
-S9 — Typed and untyped actors
-+++++++++++++++++++++++++++++
+Before accepting S8b, reconcile ``base/bundler.tests.dyn.py`` separately with
+``base/test/test_bundler.py``. Pass a single ref, check ``bundle.root``, require
+each needed type before the value and remove the shadowed ``test_size_limit``.
+With one and four workers, require ``rc.sh`` to exit zero with all ``bundler.tests``
+and ``pick_refs.tests`` tests passing and no generated files in the bootstrap projects.
 
-Dispatch ``mark.actor.<registry>`` by full marker path. Reuse S6 dependency resolution
-and retries with registry identity and type ref as the requirement key. Use the actual
-registry instance. A typed declaration makes a provider known early but still needs
-a final binding; an untyped actor discovers its type on a call.
+S8c — Shared fixture modules
+++++++++++++++++++++++++++++
+
+Support shared fixtures through ``fixtures`` imports. Propagate fixture roles
+from local tests through fixture imports at the project first-import barrier.
+Reject mixed use as ordinary or tested code. Define visibility across projects
+and diagnose fixture imports first discovered after classification.
+
+Verify transitive fixture imports, name conflicts and cycles. Vary first-result
+order and check that foreign imports cannot reclassify a provider. Fixture modules
+must never get compiled targets or output. Reuse S8b declaration transport and
+check isolation when two test modules share fixtures on one worker.
+
+S9a — Actor declarations, probes and output
++++++++++++++++++++++++++++++++++++++++++++++
+
+Define how a registry name becomes a full ``mark.actor.<registry>`` lookup before
+its provider is ready. S1 looks up exact tuples; verify two registries and an unknown
+path without relying on test-only marker registrations. A typed declaration makes
+a provider known early but still needs a final binding; an untyped actor discovers
+its type on a call.
 
 Emit ``system.actor`` with service refs and ``typed_item`` registrations in registry
-configuration. Verify direct and registry-mediated calls, injected services, multiple
-types per function, merged entries, cross-project conflicts and failed tests. Check
-that an uncalled untyped actor emits no registration and an unresolved typed binding
-gets a diagnostic.
+configuration. Verify direct calls, injected services, multiple types per function
+and failed tests. Check that an uncalled untyped actor emits no registration and
+an unresolved typed binding gets a diagnostic.
+
+S9b — Registry integration and retries
+++++++++++++++++++++++++++++++++++++++++
+
+Resolve registry-mediated calls against the actual registry instance. Reuse S6
+dependency resolution and retries with registry identity and type ref as the
+requirement key. Verify merged entries, cross-project conflicts and the same type
+in different registries. Exercise late discovery, missing entries, no-progress
+retries and dependency cycles. Compare registry calls during tests with calls
+through the reloaded runtime configuration.
 
 S10 — Methods and compatibility review
 ++++++++++++++++++++++++++++++++++++++
@@ -200,4 +272,5 @@ reassess legacy bootstrap-registry restrictions against current registries.
 
 Run the marker, probe, constructor, service, fixture and actor suites, including the worker,
 second-pass and fresh-runtime checks above. Audit ``design.rst`` against observed
-behavior and record remaining compatibility gaps.
+behavior and record remaining compatibility gaps. Once migration is complete, move
+any remaining design decisions there and remove this plan.

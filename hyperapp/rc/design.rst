@@ -570,12 +570,15 @@ Services and configuration
   return the original function. Emit the attribute, service type and instance, an actor with its object
   adapter, and a registration in the project's service registry. Index manual providers from their
   runtime resources and configuration, not from hand-written probe wrappers. Use provider Paths;
-  distinguish missing, ambiguous and known-but-not-ready providers.
+  distinguish missing, ambiguous and known-but-not-ready providers. Check the runtime
+  registration key as well: distinct Paths can yield equal service types. Independent
+  providers used together must not silently replace each other when layers are merged.
 * Service parameter binding, object versus factory inference, name lookup and retry policy belong to
   concrete services, not generic probes. Keep application configuration dependencies separate from
   Python imports: ``services.*`` continues to mean boot services. Attribute discoveries to the provider
-  across retries. Allow relevant import retries before declaring a provider missing, and let services
-  that need no tests complete. Equivalent call bindings, including different call syntax, agree;
+  across retries. A lookup stays pending while an unfinished import or retry could supply
+  a missing provider or make the match ambiguous. Services needing no tests can still
+  complete. Equivalent call bindings, including different call syntax, agree;
   contradictory final bindings fail. Check default and keyword behavior against the reference.
 * Deliver job-specific configuration through the existing isolated subsystem before resolving
   dependencies. Use job-local probe state for cached instances and partials. Tests can request
@@ -599,8 +602,10 @@ Tests can request fixtures defined in the test module or imported through ``fixt
 callable. ``@mark.fixture`` uses object or factory inference. Fixtures can depend on
 other fixtures and services in the same job subsystem.
 
-Fixture declarations must remain available when a worker reuses a cached module.
-Keep them separate from published constructors: neither test nor fixture modules
+Successful imports send serialized fixture declarations to the master for inclusion
+in test jobs. A test may run on another worker or reuse a cached module without
+rerunning decorators. Resolve each declared function in the test worker. Keep the
+declarations separate from published constructors: neither test nor fixture modules
 contribute resources of their own. Each test attempt gets fresh fixture state.
 Share each fixture object within that attempt and finalize generator fixtures
 alongside services in reverse construction order, including on failure or retry.
