@@ -143,3 +143,16 @@ def test_unknown_type(mosaic, resource_namer):
     namer = resource_namer({}, {location: [import_rec_t('code.x', mosaic.put('x'))]})
     with pytest.raises(ConfigKeyError):
         namer.name_location(location)
+
+
+def test_root_name_is_local(module, mosaic, resource_namer):
+    a = ('proj', ('a',))
+    b = ('proj', ('b',))
+    piece = import_rec_t('code.x', mosaic.put(_python_module(mosaic, 'x')))
+    first = module.resource_name.NamedRoot('first', piece)
+    second = module.resource_name.NamedRoot('second', piece)
+    namer = resource_namer({}, {a: [first], b: [second]})
+    assert namer.name_location(a)['first'] == piece
+    assert namer.name_location(b)['second'] == piece
+    with pytest.raises(ValueError, match='Conflicting root names'):
+        resource_namer({}, {a: [first, second]}).name_location(a)
