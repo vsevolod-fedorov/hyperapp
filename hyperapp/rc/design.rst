@@ -70,7 +70,13 @@ later fixtures stage.
 Imports
 +++++++
 
-``Workspace`` validates project aliases at construction, before reading any project files.
+``Workspace`` validates project names and aliases at construction, before reading any project files.
+The colon separates fields in ``project:path:name``. Boot uses a global project name in this
+position, so neither project keys nor provider names in ``imports`` may contain ``:``.
+Resource files use aliases instead, so the same restriction applies to ``local_name`` and
+every import alias. RC may write the first alias for a provider even when Python uses another
+(``boot/resource/test/test_workspace.py``).
+
 The empty prefix and the project's ``local_name`` refer to the project itself. ``builtin``
 is reserved for builtins and cannot be a project name or ``local_name``. An explicit import
 may repeat an implicit alias only for the same provider. Several aliases may name one provider.

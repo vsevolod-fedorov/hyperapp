@@ -28,6 +28,13 @@ class Workspace:
         for name, project in self.projects.items():
             if BUILTIN_PROJECT_NAME in (name, project.local_name):
                 raise WorkspaceError(f"Project {name!r}: 'builtin' is reserved for builtin resources")
+            # Boot paths use global names; resource references use aliases, even ones unused by Python.
+            for project_name in (name, *project.imports.values()):
+                if ':' in project_name:
+                    raise WorkspaceError(f"Project {name!r}: Project name {project_name!r} cannot contain ':'")
+            for alias in (project.local_name, *project.imports):
+                if ':' in alias:
+                    raise WorkspaceError(f"Project {name!r}: Project alias {alias!r} cannot contain ':'")
             # A generated reference must select the same project as the import that produced it.
             for alias, provider in project.implicit_aliases(name).items():
                 imported = project.imports.get(alias)
