@@ -494,15 +494,21 @@ Resource output
 +++++++++++++++
 
 ``CompiledModuleTarget.result`` remains the Python module used for imports. After jobs finish,
-``ProjectTarget.resource_roots`` groups explicit roots by ``(project, path)``. Each compiled module
-supplies itself and passes that final piece to its accepted constructors in key order. Every returned
-root is emitted, even if unreferenced. The hook runs on the master, outside worker jobs, and does not
-change the accepted payloads or the module's imports. Naming and dumping
-run before the final target states are reported. A name clash fails the owning project and ``all``,
+``build_resource_tree`` in ``resource_output.dyn.py`` collects explicit roots by ``(project, path)``
+before naming any file. For each resolved project it calls ``CompiledModuleTarget.build_resource_roots``.
+The module supplies itself and passes that final piece to its accepted constructors in key order.
+Every returned root is emitted, even if unreferenced. The hooks run on the master and do not
+change the accepted payloads or the module's imports.
+
+If a hook raises, RC fails the project and discards all its constructor contributions. Even in
+a failed project, completed modules retain their locations: an importer must not copy a module
+into its own file, where the source would be missing. ``test_constructor_failure_discards_partial_roots``
+in ``test/test_rc.py`` checks that a partially yielded type cannot claim a placement in the failed
+project when another project needs the same type.
+
+Naming and dumping run before the final target states are reported. A name clash fails the owning project and ``all``,
 giving the full name and both pieces. RC withholds that project's files and any output referring
 to those withheld files. Independent projects still publish their files.
-Even when another target fails the project before naming, a completed module retains its location:
-an importer must not copy that module into its own file, where the source would be missing.
 
 Code imports keep their resolved provider Path per Python binding until the file is dumped.
 Two imports of identical modules can therefore name different providers in the same file

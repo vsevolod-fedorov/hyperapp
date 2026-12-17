@@ -65,8 +65,7 @@ class CompiledModuleTarget:
     def constructors(self):
         return self._targets.constructors.for_path(self._path)
 
-    @property
-    def resource_roots(self):
+    def build_resource_roots(self):
         module = self.result
         roots = [module]
         for ctr in self.constructors:

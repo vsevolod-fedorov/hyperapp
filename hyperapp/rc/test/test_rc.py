@@ -8,6 +8,8 @@ from hyperapp.boot.boot import boot, boot_services
 from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.workspace import Workspace
 
+from worker_job_support import worker
+
 TEST_DIR = Path(__file__).parent.resolve()
 RESOURCES_ROOT = TEST_DIR / 'resources'
 # Expected resource files lie beside sources. Not named *.resources.yaml:
@@ -299,6 +301,29 @@ def test_rebuild_after_provider_removes_root(worker_count):
     assert repaired.succeeded, repaired.errors
     assert repaired.resource_tree['sample'][output] == tree['sample']['subject.resources.expected.yaml',]
     _load_resources(workspace, _with_output(tree, repaired))
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_constructor_failure_discards_partial_roots(worker, monkeypatch, worker_count):
+    workspace, tree = _workspace('output_recovery')
+    compile_resources = worker.pyobj('rc_test:boot:boot.attr')
+    constructor = worker.pyobj('rc_test:test_constructors:test_constructors.module').TestConstructor
+    original = constructor.resource_roots
+
+    def roots(self, module):
+        yield from original(self, module)
+        if self.path.project == 'library':
+            raise RuntimeError('failed after yielding common')
+
+    monkeypatch.setattr(constructor, 'resource_roots', roots)
+    result = compile_resources(workspace.projects, tree, worker_count)
+    assert result.errors == {'project/library': 'RuntimeError: failed after yielding common'}
+    assert result.target_states['module/compiled/library/subject'].name == 'RESOLVED'
+    assert result.target_states['project/library'].name == 'FAILED'
+    assert not result.succeeded
+    # Without the library's partial root the sample defines common locally.
+    assert result.resource_tree == _expected_tree(tree)
+    _load_resources(workspace, _with_output(tree, result))
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])

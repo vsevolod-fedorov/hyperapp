@@ -108,7 +108,7 @@ class TargetSet:
                 module.module_tgt = TestModuleTarget(self, module.path, module.source)
             else:
                 module.module_tgt = CompiledModuleTarget(self, module)
-                self._project_tgts[module.path.project].add_resource_tgt(module.path, module.module_tgt)
+                self._project_tgts[module.path.project].compiled_modules.append(module.module_tgt)
             self.add(module.path.project, module.module_tgt)
         for module in modules:
             module.import_tgt.finish_classification()

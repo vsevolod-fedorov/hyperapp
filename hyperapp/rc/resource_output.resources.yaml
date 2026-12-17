@@ -1,0 +1,12 @@
+definitions:
+
+  resource_output.module:
+    type: builtin:type:python_module
+    value:
+      module_name: resource_output
+      file_name: resource_output.dyn.py
+      imports:
+        pyobj:
+          services.mosaic: builtin:service:mosaic
+          code.target.state: target/state:state.module
+        raw: {}

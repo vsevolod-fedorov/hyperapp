@@ -1,7 +1,5 @@
 from enum import Enum, auto, unique
 
-from .code.path import Path
-
 
 class MissingModuleSource(ValueError):
     pass
@@ -30,7 +28,6 @@ class Module:
         self.import_tgt = None
         self.import_alias_tgt = None
         self.module_tgt = None
-        self.resource_tgt = None
         # Requirements from the first successful or incomplete import attempt, used for collective classification.
         # None means no accepted first result; an empty tuple means the attempt found no requirements.
         self.first_requirements = None

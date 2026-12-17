@@ -6,6 +6,5 @@ definitions:
       module_name: module
       file_name: module.dyn.py
       imports:
-        pyobj:
-          code.path: path:path.module
+        pyobj: {}
         raw: {}

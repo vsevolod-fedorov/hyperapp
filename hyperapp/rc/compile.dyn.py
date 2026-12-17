@@ -13,6 +13,7 @@ from .services import (
 from .code.transport import LocalEndpoint
 from .code.path import Path
 from .code.module import GeneratedResourceReference, MissingModuleSource, ModuleType, Module
+from .code.resource_output import build_resource_tree, is_generated, resource_file
 from .code.target_set import TargetSet
 from .code.target.import_target import ImportAliasTarget, ImportTarget, ProjectImportsTarget
 from .code.target.module import ManualModuleTarget
@@ -23,8 +24,6 @@ from .data.worker import config as worker_config
 
 log = logging.getLogger(__name__)
 
-
-AUTO_GEN_LINE = '# Automatically generated file. Do not edit.'
 
 DYN_EXT = '.dyn.py'
 
@@ -88,15 +87,6 @@ def compile_resources(
     return result
 
 
-def _resource_file(path):
-    return (*path[:-1], path[-1] + RESOURCES_EXT)
-
-
-def _is_generated(data):
-    first_line = data.partition(b'\n')[0].removesuffix(b'\r')
-    return first_line == AUTO_GEN_LINE.encode()
-
-
 def _collect_modules(project_to_tree):
     modules = []
     for project, tree in project_to_tree.items():
@@ -106,9 +96,9 @@ def _collect_modules(project_to_tree):
                 if path[-1].endswith(ext):
                     module_paths.add(resource_module_path(project, path, ext))
         for path in sorted(module_paths):
-            resources_path = _resource_file(path)
+            resources_path = resource_file(path)
             resources = tree.get(resources_path)
-            if resources is not None and not _is_generated(resources):
+            if resources is not None and not is_generated(resources):
                 modules.append(Module(ModuleType.MANUAL, Path(project, path)))
                 continue
             dyn_path = (*path[:-1], path[-1] + DYN_EXT)
@@ -123,7 +113,7 @@ def _load_inputs(projects, project_to_tree, modules):
     # Track expected outputs even on a clean build. Removing previous outputs
     # before loading also keeps their bytes out of file and text resources.
     outputs = {
-        (module.path.project, _resource_file(module.path.path))
+        (module.path.project, resource_file(module.path.path))
         for module in modules if module.type == ModuleType.DYNAMIC
         }
     inputs = {project: tree.copy() for project, tree in project_to_tree.items()}
@@ -132,7 +122,7 @@ def _load_inputs(projects, project_to_tree, modules):
     try:
         resources, sources = load_resources(projects, inputs)
     except MissingResourceInput as x:
-        path = _resource_file(x.path) if x.name is not None else x.path
+        path = resource_file(x.path) if x.name is not None else x.path
         if (x.project, path) not in outputs:
             raise
         raise GeneratedResourceReference(
@@ -196,73 +186,6 @@ def _log_targets(targets):
             log.info("  dep %s: %s", dep.name, _target_state(dep))
 
 
-class _ResourceOutput:
-
-    def __init__(self, resource_namer, dump_resource_module, projects, resources, project_tgts):
-        self._projects = projects
-        self._dump_resource_module = dump_resource_module
-        self._owners = {tgt.project_name: tgt for tgt in project_tgts}
-        self._roots = {}
-        for tgt in project_tgts:
-            self._roots.update(tgt.resource_roots)
-        self._namer = resource_namer(projects, resources, self._roots)
-        self._dependencies = defaultdict(set)
-
-    def build(self):
-        output = {}
-        for project, tgt in self._owners.items():
-            if not tgt.resource_targets or tgt.state != TargetState.RESOLVED:
-                continue
-            try:
-                output[project] = self._dump_resource_files(tgt)
-            except Exception as x:
-                tgt.output_failed(x)
-        failed = self._propagate_output_failures()
-        return {project: tree for project, tree in output.items() if project not in failed}
-
-    def _dump_resource_files(self, tgt):
-        tree = {}
-        for location, module in sorted(tgt.resource_targets.items()):
-            _, path = location
-            tree[_resource_file(path)] = self._dump_resource_file(location, module.module_imports)
-        return tree
-
-    def _dump_resource_file(self, location, module_imports):
-        project, path = location
-        definitions = self._namer.name_location(location)
-
-        # Count only references actually written. An equal piece in another
-        # project must neither redirect a code import nor block publication.
-        def name_of(piece, import_name):
-            provider = module_imports.get(import_name)
-            if provider is None:
-                name = self._namer.name_of(piece, location)
-            elif provider.location in self._roots:
-                name = self._namer.name_of(piece, provider.location)
-            else:
-                name = provider.module_resource_name
-            if name[0] != project and name[:2] in self._roots:
-                self._dependencies[project].add(name[0])
-            return name
-
-        for name, piece in sorted(definitions.items()):
-            log.info("Named %s:%s:%s: %s %s", project, '/'.join(path), name, mosaic.put(piece), piece)
-        text = self._dump_resource_module(self._projects, location, definitions, name_of)
-        return f'{AUTO_GEN_LINE}\n\n{text}'.encode()
-
-    # A withheld file can invalidate an entire chain of otherwise successful projects.
-    def _propagate_output_failures(self):
-        failed = {project for project, tgt in self._owners.items() if tgt.state != TargetState.RESOLVED}
-        while True:
-            blocked = {project for project, deps in self._dependencies.items() if deps & failed} - failed
-            if not blocked:
-                return failed
-            for project in sorted(blocked):
-                missing = sorted(self._dependencies[project] & failed)
-                self._owners[project].output_failed(RuntimeError(f"Unavailable generated resources from {missing}"))
-            failed.update(blocked)
-
-
 # Test modules know why tests got into a cycle.
 def _cycle_hint(cycle):
     for tgt in cycle[:-1]:
@@ -297,8 +220,7 @@ def _compile(
     log.info("%d modules, %d dynamic", len(modules), dynamic_count)
     log.info("%d targets", len(targets))
     _run(transport, selectors, job_pool, master_identity, workers, targets, targets.all_tgt)
-    output = _ResourceOutput(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
-    resource_tree = output.build()
+    resource_tree = build_resource_tree(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
     _log_targets(targets)
     target_states = {tgt.name: tgt.state for tgt in targets}
     cycles = [([tgt.name for tgt in cycle], _cycle_hint(cycle)) for cycle in targets.cycles]

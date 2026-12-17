@@ -40,26 +40,8 @@ class ProjectTarget(_AggregateTarget):
         self.project_name = project_name
         self.name = f'project/{project_name}'
         self.deps = set()
-        self.resource_targets = {}
-
-    def add_resource_tgt(self, path, tgt):
-        self.resource_targets[path.location] = tgt
+        self.compiled_modules = []
 
     def output_failed(self, error):
         self.error = ''.join(traceback.format_exception_only(error)).strip()
         log.error("%s: %s", self, self.error)
-
-    @property
-    def resource_roots(self):
-        if self.state == TargetState.RESOLVED:
-            try:
-                return {loc: tgt.resource_roots for loc, tgt in self.resource_targets.items()}
-            except Exception as x:
-                self.output_failed(x)
-        # A completed module can be imported even if another target fails its project.
-        # Reserve its location or the loader would look for its source in the importer.
-        return {
-            location: (tgt.result,)
-            for location, tgt in self.resource_targets.items()
-            if tgt.state == TargetState.RESOLVED
-            }
