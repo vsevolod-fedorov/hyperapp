@@ -8,7 +8,7 @@ class Runtime:
         svc = boot_services()
         self.pyobj = svc.pyobj_creg.animate
         self.put = svc.mosaic.put
-        self.resources, _ = svc.builtin_name_to_service['load_resources'](projects, tree)
+        self.resources = svc.builtin_name_to_service['load_resources'](projects, tree).resources
         self.setup_system = self.pyobj(self.piece('base:system/system:system.module')).setup_system
         self.base = self.piece('base:config:config')
 

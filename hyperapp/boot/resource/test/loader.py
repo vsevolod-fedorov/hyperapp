@@ -27,7 +27,7 @@ def loader(
     def load(project_to_path):
         workspace = Workspace.from_simple_dict(resources_dir, project_to_path)
         project_to_tree = workspace.load_file_tree()
-        resources, sources = load_resources(
+        loaded = load_resources(
             pyobj_creg,
             mosaic,
             builtin_name_to_type,
@@ -36,10 +36,10 @@ def loader(
             workspace.projects,
             project_to_tree,
             )
-        for name, piece in resources.items():
+        for name, piece in loaded.resources.items():
             log.info("Loaded piece: %s -> %r", name, piece)
-        for piece, project_name_path_source in sources.items():
+        for piece, project_name_path_source in loaded.sources.items():
             log.info("Loaded source: %r -> %r", piece, project_name_path_source)
-        add_source_paths(workspace.projects, sources, source_path)
-        return resources, sources
+        add_source_paths(workspace.projects, loaded.sources, source_path)
+        return loaded
     return load

@@ -38,7 +38,7 @@ class _Definition:
             definition = resource_type.from_dict(self._value)
         except Exception as x:
             raise RuntimeError(f"{ctx!r}: Error resolving definition {self._name}: {x}") from x
-        piece, type_sources = resource_type.resolve(definition, ctx)
+        piece, type_sources = ctx.resolve_value(resource_type, definition)
         sources = {
             **type_sources,
             piece: (ctx.project_name, ctx.path, ResourceModuleSource(self._name)),

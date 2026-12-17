@@ -1,5 +1,6 @@
 import logging
 from collections import namedtuple
+from dataclasses import dataclass
 
 from ..htypes.python_module import python_module_t
 from .workspace import BUILTIN_PROJECT_NAME
@@ -13,6 +14,22 @@ log = logging.getLogger(__name__)
 
 _builtin_type_path = ('type',)
 _builtin_service_path = ('service',)
+
+
+ResourceName = tuple[str, tuple[str, ...], str]  # Global project, module path, local key.
+
+
+@dataclass(frozen=True)
+class LoadedDefinition:
+    value: object  # Decoded YAML value, with reference spellings still in its fields.
+    references: dict[str, ResourceName]
+
+
+@dataclass(frozen=True)
+class LoadedResources:
+    resources: dict[ResourceName, object]
+    sources: dict  # Piece -> (project name, path, source).
+    definitions: dict[ResourceName, LoadedDefinition]
 
 
 class _Project:
@@ -72,6 +89,7 @@ class _Context:
         self._project_name = project_name
         self._path = path
         self._project = loader._projects[project_name]
+        self.definition = None
 
     def __repr__(self):
         return f"@{self._project_name}:{'/'.join(self._path)}"
@@ -91,25 +109,35 @@ class _Context:
         resource_t = self._loader._pyobj_creg.animate(self.resolve_name(name))
         return self._loader._resource_type_producer(resource_t)
 
+    def resolve_value(self, resource_type, value):
+        self.definition = LoadedDefinition(value, {})
+        return resource_type.resolve(value, self)
+
     def resolve_to_ref(self, name):
-        return self._loader._mosaic.put(self.resolve_name(name))
+        key = self._qualified_name(self._resolve_parts(name.split(':'), description=name))
+        # A content ref cannot distinguish two equal pieces selected by different names.
+        self.definition.references[name] = key
+        return self._loader._mosaic.put(self._loader._resolve(key))
 
     def resolve_to_ref_opt(self, name):
         if name is None:
             return None
-        return self._loader._mosaic.put(self.resolve_name(name))
+        return self.resolve_to_ref(name)
 
     def resolve_name(self, name):
         parts = name.split(':')
         return self.resolve(self._resolve_parts(parts, description=name))
 
     def resolve(self, local_name_tuple):
+        return self._loader._resolve(self._qualified_name(local_name_tuple))
+
+    def _qualified_name(self, local_name_tuple):
         local_project, path, resource = local_name_tuple
         project = self._resolve_project(local_project)
         key = (project, path, resource)
         if not self._loader._has_name(key):
             raise MissingResourceInput(self, project, local_project, path, resource)
-        return self._loader._resolve(key)
+        return key
 
     def _resolve_project(self, local_project_name):
         try:
@@ -193,6 +221,7 @@ class _ResourceLoader:
             **_name_to_builtin_service_piece(builtin_name_to_service),
             }
         self._piece_to_source = {}  # piece -> (project_name, path, source)
+        self._loaded_definitions = {}
 
     def load(self):
         for project_name, project in self._projects.items():
@@ -203,7 +232,7 @@ class _ResourceLoader:
         for name_tuple in self._name_tuple_to_definition:
             self._resolve(name_tuple)
         # Builtins included, so every loaded piece can be named back, like types of resources.
-        return (dict(self._name_tuple_to_piece), self._piece_to_source)
+        return LoadedResources(self._name_tuple_to_piece, self._piece_to_source, self._loaded_definitions)
 
     def _has_name(self, key):
         # Builtins have pieces but no definitions; forward references may have only definitions.
@@ -232,6 +261,8 @@ class _ResourceLoader:
         definition = self._name_tuple_to_definition[name_tuple]
         ctx = _Context.from_name_tuple(self, name_tuple)
         piece, sources = definition.resolve(ctx)
+        if ctx.definition is not None:
+            self._loaded_definitions[name_tuple] = ctx.definition
         self._name_tuple_to_piece[name_tuple] = piece
         self._piece_to_source.update(sources)
         return piece
@@ -245,6 +276,7 @@ class _ResourceLoader:
             self._name_tuple_to_definition[(project_name, path, name)] = definition
 
 
+# Retain only YAML definitions. Their references belong to the value, not its type header.
 def load_resources(pyobj_creg, mosaic, builtin_name_to_type, builtin_name_to_service, resource_type_producer,
                    projects, project_to_tree):
     loader_projects = {

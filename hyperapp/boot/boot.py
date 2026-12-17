@@ -96,7 +96,7 @@ def load_projects_resources(
         ):
     workspace = Workspace.from_yaml_file(projects_path)
     project_to_tree = workspace.load_file_tree()
-    resources, sources = load_resources(
+    loaded = load_resources(
         pyobj_creg,
         mosaic,
         builtin_name_to_type,
@@ -105,8 +105,8 @@ def load_projects_resources(
         workspace.projects,
         project_to_tree,
         )
-    add_source_paths(workspace.projects, sources, source_path)
-    return resources
+    add_source_paths(workspace.projects, loaded.sources, source_path)
+    return loaded.resources
 
 
 def parse_path(resource_path):

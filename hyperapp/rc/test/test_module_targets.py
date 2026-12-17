@@ -290,7 +290,7 @@ def test_all_includes_empty_projects_and_owners_of_loaded_targets(worker):
     compiler = worker.pyobj('rc:compile:compile.module')
     workspace = Workspace.from_yaml_file(PROGRAMS.parent / 'type_import_projects' / 'workspace.yaml')
     tree = workspace.load_file_tree()
-    resources, _ = compiler.load_resources(workspace.projects, tree)
+    resources = compiler.load_resources(workspace.projects, tree).resources
     modules = compiler._collect_modules(tree)
     manual = compiler.Module(compiler.ModuleType.MANUAL, compiler.Path('base', ('mark',)))
     modules.append(manual)

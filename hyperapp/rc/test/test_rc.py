@@ -94,8 +94,8 @@ def _with_output(project_to_tree, result):
 def _load_resources(workspace, tree):
     # Only the runtime loader reads the generated definitions.
     services = boot_services().builtin_name_to_service
-    resources, _ = services['load_resources'](workspace.projects, tree)
-    return resources, services['web']
+    loaded = services['load_resources'](workspace.projects, tree)
+    return loaded.resources, services['web']
 
 
 def _compile_and_check(

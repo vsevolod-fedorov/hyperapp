@@ -34,26 +34,26 @@ def resources_dir(test_dir):
 def test_type_module(pyobj_creg, resources_dir, loader):
     dir = 'module'
     source_text = resources_dir.joinpath(dir, 'sample.types').read_text()
-    resources, sources = loader({'a-project': dir})
-    piece = resources['a-project', ('sample.t',), 'sample_record']
+    loaded = loader({'a-project': dir})
+    piece = loaded.resources['a-project', ('sample.t',), 'sample_record']
     t = pyobj_creg.animate(piece)
     assert isinstance(t, TRecord)
-    assert sources[piece] == ('a-project', ('sample.t',), TextSource(source_text))
+    assert loaded.sources[piece] == ('a-project', ('sample.t',), TextSource(source_text))
     record = t()  # Should not fail on assertion.
 
 
 def test_resolve_local(pyobj_creg, resources_dir, loader):
     dir = 'resolve_local'
     source_text = resources_dir.joinpath(dir, 'sample.types').read_text()
-    resources, sources = loader({'a-project': dir})
-    outer_mt = resources['a-project', ('sample.t',), 'outer_record']
+    loaded = loader({'a-project': dir})
+    outer_mt = loaded.resources['a-project', ('sample.t',), 'outer_record']
     outer_t = pyobj_creg.animate(outer_mt)
     inner_t = outer_t.fields['inner']
     inner_mt = pyobj_creg.actor_to_piece(inner_t)
     assert isinstance(outer_t, TRecord)
     assert isinstance(inner_t, TRecord)
-    assert sources[outer_mt] == ('a-project', ('sample.t',), TextSource(source_text))
-    assert sources[inner_mt] == ('a-project', ('sample.t',), TextSource(source_text))
+    assert loaded.sources[outer_mt] == ('a-project', ('sample.t',), TextSource(source_text))
+    assert loaded.sources[inner_mt] == ('a-project', ('sample.t',), TextSource(source_text))
 
 
 def test_resolve_imports(pyobj_creg, resources_dir, loader):
@@ -61,7 +61,8 @@ def test_resolve_imports(pyobj_creg, resources_dir, loader):
     source_1_text = resources_dir.joinpath(dir, 'sample_1.types').read_text()
     source_2_text = resources_dir.joinpath(dir, 'sample_2.types').read_text()
     source_3_text = resources_dir.joinpath(dir, 'sample_3.types').read_text()
-    resources, sources = loader({'a-project': dir})
+    loaded = loader({'a-project': dir})
+    resources, sources = loaded.resources, loaded.sources
     outer_mt = resources['a-project', ('sample_3.t',), 'outer_record']
     outer_t = pyobj_creg.animate(outer_mt)
     middle_t = outer_t.fields['middle']
@@ -82,7 +83,8 @@ def test_resolve_nested_imports(pyobj_creg, resources_dir, loader):
     source_1_text = resources_dir.joinpath(dir, 'sub_2/sample_1.types').read_text()
     source_2_text = resources_dir.joinpath(dir, 'sub_1/sample_2.types').read_text()
     source_3_text = resources_dir.joinpath(dir, 'sub_1/sub_1_1/sample_3.types').read_text()
-    resources, sources = loader({'a-project': dir})
+    loaded = loader({'a-project': dir})
+    resources, sources = loaded.resources, loaded.sources
     outer_mt = resources['a-project', ('sub_1', 'sub_1_1', 'sample_3.t'), 'outer_record']
     outer_t = pyobj_creg.animate(outer_mt)
     middle_t = outer_t.fields['middle']
@@ -103,7 +105,8 @@ def test_resolve_mixed_imports(pyobj_creg, resources_dir, loader):
     source_1_text = resources_dir.joinpath(dir, 'sample_1.types').read_text()
     source_2_text = resources_dir.joinpath(dir, 'sample_2.types').read_text()
     source_3_text = resources_dir.joinpath(dir, 'sample_3.types').read_text()
-    resources, sources = loader({'a-project': dir})
+    loaded = loader({'a-project': dir})
+    resources, sources = loaded.resources, loaded.sources
     outer_mt = resources['a-project', ('sample_3.t',), 'outer_record']
     outer_t = pyobj_creg.animate(outer_mt)
     middle_1_t = outer_t.fields['middle_1']
@@ -131,11 +134,12 @@ def test_resolve_project_imports(pyobj_creg, resources_dir, loader):
     source_1_text = resources_dir.joinpath(dir, 'project_1/sample.types').read_text()
     source_2_text = resources_dir.joinpath(dir, 'project_2/sample.types').read_text()
     source_3_text = resources_dir.joinpath(dir, 'project_3/sample.types').read_text()
-    resources, sources = loader({
+    loaded = loader({
         'project_1': dir / 'project_1',
         'project_2': dir / 'project_2',
         'project_3': dir / 'project_3',
         })
+    resources, sources = loaded.resources, loaded.sources
     record_1_mt = resources['project_1', ('sample.t',), 'record_1']
     record_2_mt = resources['project_2', ('sample.t',), 'record_2']
     record_3_mt = resources['project_3', ('sample.t',), 'record_3']
@@ -152,18 +156,18 @@ def test_resolve_project_imports(pyobj_creg, resources_dir, loader):
 def test_resolve_builtin_type(pyobj_creg, resources_dir, loader):
     dir = 'resolve_builtin_type'
     source_text = resources_dir.joinpath(dir, 'sample.types').read_text()
-    resources, sources = loader({'a-project': dir})
-    piece = resources['a-project', ('sample.t',), 'sample_record']
+    loaded = loader({'a-project': dir})
+    piece = loaded.resources['a-project', ('sample.t',), 'sample_record']
     t = pyobj_creg.animate(piece)
     assert isinstance(t, TRecord)
     assert t.fields['an_int'] is tInt
     assert t.fields['a_string'] is tString
-    assert sources[piece] == ('a-project', ('sample.t',), TextSource(source_text))
+    assert loaded.sources[piece] == ('a-project', ('sample.t',), TextSource(source_text))
 
 
 def test_types(pyobj_creg, loader):
     dir = 'types'
-    resources, sources = loader({'a-project': dir})
+    resources = loader({'a-project': dir}).resources
 
     assert (pyobj_creg.animate(resources['a-project', ('module_1.t',), 'record_1'])
             == TRecord('module_1', 'record_1', {'int_field': tInt}))
@@ -187,7 +191,7 @@ def test_types(pyobj_creg, loader):
 
 def test_same_instance(pyobj_creg, loader):
     dir = 'same_instance'
-    resources, sources = loader({'a-project': dir})
+    resources = loader({'a-project': dir}).resources
 
     element_t = pyobj_creg.animate(resources['a-project', ('same_instance.t',), 'element'])
     container_t = pyobj_creg.animate(resources['a-project', ('same_instance.t',), 'container'])
@@ -217,7 +221,7 @@ def test_same_instance(pyobj_creg, loader):
 
 def test_exception(pyobj_creg, loader):
     dir = 'exceptions'
-    resources, sources = loader({'a-project': dir})
+    resources = loader({'a-project': dir}).resources
 
     assert (pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'exception_1'])
             == TException('exceptions', 'exception_1', {'int_field': tInt}))

@@ -120,15 +120,15 @@ def _load_inputs(projects, project_to_tree, modules):
     for project, path in outputs:
         inputs[project].pop(path, None)
     try:
-        resources, sources = load_resources(projects, inputs)
+        loaded = load_resources(projects, inputs)
     except MissingResourceInput as x:
         path = resource_file(x.path) if x.name is not None else x.path
         if (x.project, path) not in outputs:
             raise
         raise GeneratedResourceReference(
             f"{x.referrer}: Manual resources cannot reference generated resources: {x.reference}") from x
-    log.info("loaded %d resources, %d sources", len(resources), len(sources))
-    return resources
+    log.info("loaded %d resources, %d sources", len(loaded.resources), len(loaded.sources))
+    return loaded.resources
 
 
 # resources: loaded ones, name tuple -> piece. Manual modules are imported by them.
