@@ -14,6 +14,7 @@ from .code.transport import LocalEndpoint
 from .code.path import Path
 from .code.module import GeneratedResourceReference, MissingModuleSource, ModuleType, Module
 from .code.resource_output import build_resource_tree, is_generated, resource_file
+from .code.service_providers import ServiceProviders, collect_service_layers, index_services
 from .code.target_set import TargetSet
 from .code.target.import_target import ImportAliasTarget, ImportTarget, ProjectImportsTarget
 from .code.target.module import ManualModuleTarget
@@ -37,6 +38,7 @@ class CompileResult:
     errors: dict  # Target name -> own error and any cycle diagnostics, separated by newlines.
     cycles: list  # Dependency cycles, as (target name list, first one repeated last; hint or None) tuples.
     constructors: dict  # Provider Path -> concrete constructor pieces accepted by successful results.
+    service_providers: ServiceProviders
 
     @property
     def succeeded(self):
@@ -62,7 +64,7 @@ def compile_resources(
         additional_worker_configs=(),
         ):
     modules = _collect_modules(project_to_tree)
-    resources = _load_inputs(projects, project_to_tree, modules)
+    loaded = _load_inputs(projects, project_to_tree, modules)
     effective_worker_config = worker_config
     if additional_worker_configs:
         # Later pieces override earlier ones through the same service config controllers as worker boot uses.
@@ -82,7 +84,7 @@ def compile_resources(
         log.info("workers are running: %s", workers.peers)
         result = _compile(
             transport, selectors, job_pool, resource_namer, dump_resource_module,
-            master_identity, workers, projects, modules, resources)
+            master_identity, workers, projects, modules, loaded)
     log.info("workers are finished")
     return result
 
@@ -128,7 +130,7 @@ def _load_inputs(projects, project_to_tree, modules):
         raise GeneratedResourceReference(
             f"{x.referrer}: Manual resources cannot reference generated resources: {x.reference}") from x
     log.info("loaded %d resources, %d sources", len(loaded.resources), len(loaded.sources))
-    return loaded.resources
+    return loaded
 
 
 # resources: loaded ones, name tuple -> piece. Manual modules are imported by them.
@@ -213,13 +215,15 @@ def _target_errors(targets, cycles):
 
 def _compile(
         transport, selectors, job_pool, resource_namer, dump_resource_module,
-        master_identity, workers, projects, modules, resources):
+        master_identity, workers, projects, modules, loaded):
+    resources = loaded.resources
     targets = TargetSet(projects, modules, resources)
     _create_targets(modules, targets, resources)
     dynamic_count = sum(1 for m in modules if m.type == ModuleType.DYNAMIC)
     log.info("%d modules, %d dynamic", len(modules), dynamic_count)
     log.info("%d targets", len(targets))
     _run(transport, selectors, job_pool, master_identity, workers, targets, targets.all_tgt)
+    layers = collect_service_layers(loaded, targets.project_tgts)
     resource_tree = build_resource_tree(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
     _log_targets(targets)
     target_states = {tgt.name: tgt.state for tgt in targets}
@@ -231,4 +235,5 @@ def _compile(
         errors=errors,
         cycles=cycles,
         constructors=targets.constructors.pieces,
+        service_providers=index_services(projects, layers, resource_tree),
         )

@@ -1,0 +1,37 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  widget.module:
+    type: builtin:type:python_module
+    value:
+      module_name: widget
+      file_name: widget.dyn.py
+      imports:
+        pyobj:
+          code.base.mark: base:mark:mark.module
+        raw: {}
+
+  widget.service:
+    type: widget.service.t
+    value: {}
+
+  widget.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: widget.widget.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  widget.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: widget
+      base: null
+      fields: {}
+
+  widget.widget.attr:
+    type: builtin:type:attribute
+    value:
+      object: widget.module
+      attr_name: widget

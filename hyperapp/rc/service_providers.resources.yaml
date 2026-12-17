@@ -1,0 +1,19 @@
+definitions:
+
+  service_providers.module:
+    type: builtin:type:python_module
+    value:
+      module_name: service_providers
+      file_name: service_providers.dyn.py
+      imports:
+        pyobj:
+          htypes.builtin.record_mt: builtin:type:record_mt
+          htypes.system.system_config: base:system/system.t:system_config
+          htypes.system.typed_item_list: base:system/system.t:typed_item_list
+          htypes.system.service_actor: base:system/system.t:service_actor
+          services.pyobj_creg: builtin:service:pyobj_creg
+          code.path: path:path.module
+          code.service_constructor: service_constructor:service_constructor.module
+          code.target.state: target/state:state.module
+        raw:
+          data.service_creg_service: base:system/system:service_creg.service

@@ -31,11 +31,15 @@ class ServiceConstructor(Constructor):
         # The loader restores module_name from the file stem, not the project or directory.
         return htypes.builtin.record_mt(self.path.path[-1], self.name, None, ())
 
-    def resource_roots(self, module):
+    def implementation(self, module):
         attr = htypes.builtin.attribute(mosaic.put(module), self.name)
+        actor = htypes.system.service_actor(mosaic.put(attr), (mosaic.put(service_object_adapter),))
+        return attr, actor
+
+    def resource_roots(self, module):
+        attr, actor = self.implementation(module)
         service_type = self.service_type
         service = pyobj_creg.animate(service_type)()
-        actor = htypes.system.service_actor(mosaic.put(attr), (mosaic.put(service_object_adapter),))
         return (
             attr, service_type,
             NamedRoot(f'{self.name}.service', service),

@@ -45,3 +45,28 @@ def check_objects(projects, tree):
     assert other.animate(primary) == obj
     assert other.animate(primary) is not obj
     assert module.calls == ['primary', 'secondary', 'primary']
+
+
+def check_identity(projects, tree):
+    runtime = Runtime(projects, tree)
+    manual = runtime.piece('manual:config:config')
+    cache = runtime.piece('base:pick_refs:pick_refs_cache.service')
+    registry = runtime.setup_system([runtime.base, manual])
+    assert registry.animate(runtime.piece('manual:tools:instance')) == 'manual'
+    assert registry.animate(cache) == 'replacement'
+    original = runtime.setup_system([manual, runtime.base]).animate(cache)
+    cache_module = runtime.pyobj(runtime.piece('base:pick_refs:pick_refs.module'))
+    assert isinstance(original, cache_module.RefPickerCache)
+
+    left = runtime.layer('left:widget:widget')
+    right = runtime.layer('right:widget:widget')
+    a = runtime.piece('left:widget:widget.service')
+    b = runtime.piece('right:widget:widget.service')
+    assert a == b
+    assert runtime.setup_system([runtime.base, left]).animate(a) == 'left'
+    assert runtime.setup_system([runtime.base, right]).animate(b) == 'right'
+    # Bypass RC's collision check to demonstrate the runtime failure it prevents.
+    forward = runtime.setup_system([runtime.base, left, right])
+    reverse = runtime.setup_system([runtime.base, right, left])
+    assert forward.animate(a) == forward.animate(b) == 'right'
+    assert reverse.animate(a) == reverse.animate(b) == 'left'

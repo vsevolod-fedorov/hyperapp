@@ -1,0 +1,13 @@
+definitions:
+  config:
+    type: base:system/system.t:system_config
+    value:
+      services:
+        base:system/system:service_creg.service: registrations
+
+  registrations:
+    type: base:system/system.t:typed_item_list
+    value:
+      items:
+        tools:interface.t: impl:make_tool.service-actor
+        base:pick_refs:pick_refs_cache.service.t: impl:replacement.service-actor

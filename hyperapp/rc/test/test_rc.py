@@ -114,8 +114,10 @@ def _compile_and_check(
     _check_constructors(result, expected_constructors)
     updated_tree = _with_output(project_to_tree, result)
     _load_resources(workspace, updated_tree)
+    providers = result.service_providers
     result = compile_resources(workspace.projects, updated_tree, worker_count)
     assert result.resource_tree == expected_tree, result.errors
+    assert result.service_providers == providers
     _check_result(result, expected_states, expected_errors, expected_cycles)
     _check_constructors(result, expected_constructors)
     if runtime_check:
@@ -139,8 +141,20 @@ def _check_constructors(result, expected):
 @pytest.mark.parametrize('worker_count', [1, 4])
 def test_object_services(worker_count):
     states = {'test/sample/observed.tests/test_observed': 'resolved'}
-    _compile_and_check(
+    result = _compile_and_check(
         'object_services', states, worker_count=worker_count, runtime_check=service_runtime.check_objects)
+    providers = result.service_providers
+    primary = providers.lookup('sample', 'primary')
+    secondary = providers.lookup('sample', 'secondary')
+    assert str(primary.path) == str(secondary.path) == 'sample:objects'
+    assert primary.key == 'service:primary'
+    assert secondary.key == 'service:secondary'
+    assert providers.registrations('sample')[primary.service_t] == primary
+    manual = providers.lookup('sample', 'pick_refs')
+    assert str(manual.path) == 'base:pick_refs'
+    assert manual == providers.lookup('base', 'pick_refs')
+    with pytest.raises(LookupError, match="base: Missing service 'primary'"):
+        providers.lookup('base', 'primary')
 
 
 def test_unsupported_services():
@@ -153,6 +167,184 @@ def test_unsupported_services():
         'import/sample/options/1': '@mark.service does not support options',
         }
     _compile_and_check('unsupported_services', expected_errors=errors, expected_constructors={})
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_service_identity(worker_count):
+    result = _compile_and_check(
+        'service_identity', worker_count=worker_count, runtime_check=service_runtime.check_identity)
+    assert 'module/manual/manual/config' not in result.target_states
+    assert 'module/manual/manual/tools' not in result.target_states
+    providers = result.service_providers
+    workspace, tree = _workspace('service_identity', full_base=True)
+    resources, _ = _load_resources(workspace, _with_output(tree, result))
+    manual = providers.lookup('manual', 'widget')
+    assert str(manual.path) == 'manual:tools'
+    assert manual.key == 'interface.t'
+    assert manual.actor == resources['manual', ('impl',), 'make_tool.service-actor']
+    with pytest.raises(LookupError, match="Missing service 'unused'"):
+        providers.lookup('manual', 'unused')
+    original = providers.lookup('base', 'pick_refs_cache')
+    override = providers.lookup('manual', 'pick_refs_cache')
+    assert original.identity == override.identity
+    assert original.actor == resources['base', ('pick_refs',), 'pick_refs_cache.service-actor']
+    assert override.actor == resources['manual', ('impl',), 'replacement.service-actor']
+
+    left = providers.lookup('left', 'widget')
+    right = providers.lookup('right', 'widget')
+    assert left.actor == resources['left', ('widget',), 'widget.service-actor']
+    assert right.actor == resources['right', ('widget',), 'widget.service-actor']
+    assert left.service_t == right.service_t
+    assert left.identity != right.identity
+    assert providers.lookup('aliases', 'widget') == left
+    with pytest.raises(LookupError, match="Missing service 'pick_refs'"):
+        providers.lookup('aliases', 'pick_refs')
+    with pytest.raises(LookupError) as error:
+        providers.lookup('ambiguous', 'widget')
+    assert str(error.value) == (
+        "ambiguous: Ambiguous service 'widget': left:widget:service:widget, manual:tools:interface.t")
+    registrations = providers.registrations('ambiguous')
+    assert registrations[manual.service_t] == manual
+    assert registrations[left.service_t] == left
+    for consumer in ('forward', 'reverse'):
+        with pytest.raises(ValueError) as error:
+            providers.registrations(consumer)
+        assert str(error.value) == (
+            'Conflicting runtime service key widget.widget: left:widget:service:widget and right:widget:service:widget')
+        with pytest.raises(ValueError, match='Conflicting runtime service key'):
+            providers.lookup(consumer, 'widget')
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_manual_provider_uses_the_selected_registry_context(worker_count):
+    workspace, tree = _workspace('service_identity', full_base=True)
+    manual = tree['manual']
+    manual['other', 'tools.resources.yaml'] = dedent('''\
+        definitions:
+          interface.t:
+            type: builtin:type:record_mt
+            value: {name: widget, base: null, fields: {}}
+        ''').encode()
+    manual['config.resources.yaml',] = dedent('''\
+        definitions:
+          config:
+            type: base:system/system.t:system_config
+            value:
+              services:
+                base:system/system:service_creg.service: other/services:registrations
+        ''').encode()
+    # Identical registries resolve to the same piece, but their relative type names select different owners.
+    registrations = dedent('''\
+        definitions:
+          registrations:
+            type: base:system/system.t:typed_item_list
+            value:
+              items:
+                tools:interface.t: :impl:make_tool.service-actor
+                base:pick_refs:pick_refs_cache.service.t: :impl:make_tool.service-actor
+        ''').encode()
+    manual['services.resources.yaml',] = registrations
+    manual['other', 'services.resources.yaml'] = registrations
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, worker_count)
+    assert result.succeeded, result.errors
+    resources, _ = _load_resources(workspace, _with_output(tree, result))
+    assert (resources['manual', ('services',), 'registrations']
+            == resources['manual', ('other', 'services'), 'registrations'])
+    providers = result.service_providers
+    widget = providers.lookup('manual', 'widget')
+    cache = providers.lookup('manual', 'pick_refs_cache')
+    assert str(widget.path) == 'manual:other/tools'
+    assert widget.key == 'interface.t'
+    assert cache.identity == providers.lookup('base', 'pick_refs_cache').identity
+    assert widget.actor == cache.actor == resources['manual', ('impl',), 'make_tool.service-actor']
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_manual_registration_does_not_import_a_module_as_a_type(worker_count):
+    workspace, tree = _workspace('service_identity', full_base=True)
+    manual = tree['manual']
+    manual['impl.dyn.py',] = b'raise AssertionError("manual implementation imported by RC")\n'
+    manual['config.resources.yaml',] = dedent('''\
+        definitions:
+          config:
+            type: base:system/system.t:system_config
+            value:
+              services:
+                base:system/system:service_creg.service: registrations
+          registrations:
+            type: base:system/system.t:typed_item_list
+            value:
+              items:
+                impl:impl.module: impl:make_tool.service-actor
+        ''').encode()
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, worker_count)
+    assert result.errors == {
+        'project/manual': 'ValueError: manual:config: Expected a record service type: manual:impl:impl.module',
+        }
+    assert result.resource_tree == _expected_tree(tree)
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_duplicate_manual_providers(worker_count):
+    workspace, tree = _workspace('service_identity', full_base=True)
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    manual = tree['manual']
+    manual['config.resources.yaml',] = dedent('''\
+        definitions:
+          config:
+            type: base:system/system.t:system_config
+            value:
+              services:
+                base:system/system:service_creg.service: registrations
+          registrations:
+            type: base:system/system.t:typed_item_list
+            value:
+              items:
+                tools:interface.t: impl:make_tool.service-actor
+                :tools:interface.t: impl:replacement.service-actor
+        ''').encode()
+    result = compile_resources(workspace.projects, tree, worker_count)
+    assert result.errors == {
+        'project/manual': 'ValueError: manual:config: Duplicate service registration for manual:tools:interface.t',
+        }
+    assert result.resource_tree == _expected_tree(tree)
+    with pytest.raises(LookupError, match="Missing service 'widget'"):
+        result.service_providers.lookup('manual', 'widget')
+
+
+@pytest.mark.parametrize('worker_count', [1, 4])
+def test_independent_manual_types_with_equal_runtime_keys(worker_count):
+    workspace, tree = _workspace('service_identity', full_base=True)
+    manual = tree['manual']
+    manual['other', 'tools.resources.yaml'] = dedent('''\
+        definitions:
+          interface.t:
+            type: builtin:type:record_mt
+            value: {name: widget, base: null, fields: {}}
+        ''').encode()
+    manual['config.resources.yaml',] = dedent('''\
+        definitions:
+          config:
+            type: base:system/system.t:system_config
+            value:
+              services:
+                base:system/system:service_creg.service: registrations
+          registrations:
+            type: base:system/system.t:typed_item_list
+            value:
+              items:
+                tools:interface.t: impl:make_tool.service-actor
+                other/tools:interface.t: impl:replacement.service-actor
+        ''').encode()
+    compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
+    result = compile_resources(workspace.projects, tree, worker_count)
+    assert result.errors == {
+        'project/manual': 'ValueError: Conflicting runtime service key tools.widget:'
+                          ' manual:other/tools:interface.t and manual:tools:interface.t',
+        }
+    assert result.resource_tree == _expected_tree(tree)
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])

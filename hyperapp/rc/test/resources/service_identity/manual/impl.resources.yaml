@@ -1,0 +1,35 @@
+definitions:
+  impl.module:
+    type: builtin:type:python_module
+    value:
+      module_name: impl
+      file_name: impl.dyn.py
+      imports:
+        pyobj: {}
+        raw: {}
+
+  make_tool.attr:
+    type: builtin:type:attribute
+    value:
+      object: impl.module
+      attr_name: make_tool
+
+  make_tool.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: make_tool.attr
+      adapters:
+      - base:system/adapter:service_object.adapter
+
+  replacement.attr:
+    type: builtin:type:attribute
+    value:
+      object: impl.module
+      attr_name: replacement
+
+  replacement.service-actor:
+    type: base:system/system.t:service_actor
+    value:
+      fn: replacement.attr
+      adapters:
+      - base:system/adapter:service_object.adapter

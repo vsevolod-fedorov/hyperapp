@@ -1,0 +1,34 @@
+definitions:
+  interface.t:
+    type: builtin:type:record_mt
+    value:
+      name: widget
+      base: null
+      fields: {}
+
+  instance:
+    type: interface.t
+    value: {}
+
+  unused.service.t:
+    type: builtin:type:record_mt
+    value:
+      name: unused
+      base: null
+      fields: {}
+
+  unused.service:
+    type: unused.service.t
+    value: {}
+
+  config:
+    type: base:system/system.t:system_config
+    value:
+      services:
+        base:system/system:service_creg.service: inactive.config
+
+  inactive.config:
+    type: base:system/system.t:typed_item_list
+    value:
+      items:
+        unused.service.t: impl:replacement.service-actor

@@ -14,6 +14,7 @@ definitions:
           code.transport: base:transport/transport:transport.module
           code.path: path:path.module
           code.resource_output: resource_output:resource_output.module
+          code.service_providers: service_providers:service_providers.module
           code.target.import_target: target/import:import.module
           code.target.module: target/module:module.module
           code.target.project: target/project:project.module

@@ -1,0 +1,44 @@
+projects:
+  base:
+    path: ../../../../base
+    local_name: base
+  manual:
+    path: manual
+    local_name: manual
+    imports:
+      base: base
+  left:
+    path: left
+    local_name: left
+    imports:
+      base: base
+  right:
+    path: right
+    local_name: right
+    imports:
+      base: base
+  aliases:
+    path: consumer
+    local_name: aliases
+    imports:
+      lib: left
+      again: left
+  ambiguous:
+    path: consumer
+    local_name: ambiguous
+    imports:
+      lib: left
+      tools: manual
+      also_tools: manual
+  forward:
+    path: consumer
+    local_name: forward
+    imports:
+      left: left
+      right: right
+  reverse:
+    path: consumer
+    local_name: reverse
+    imports:
+      right: right
+      left: left
