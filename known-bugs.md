@@ -10,6 +10,13 @@ Bugs already marked with a TODO in the code are not listed here.
   which collapses `lib: left` followed by `lib: right` before workspace validation
   can see the conflict. (Found 2026-12-17.)
 
+- **Literal duplicate keys in resource YAML disappear before registration checks.**
+  From source inspection, `hyperapp/boot/resource/resource_module.py:_load_yaml` uses
+  `yaml.SafeLoader`, which keeps only the last value of a repeated mapping key.
+  RC can diagnose two loaded registrations for the same manual service (including
+  different spellings of its type reference), but cannot see a repeated identical
+  YAML key. (Found 2026-12-17.)
+
 ## base
 
 - **The dynamic bundler tests still expect the old bundle API and type order.**

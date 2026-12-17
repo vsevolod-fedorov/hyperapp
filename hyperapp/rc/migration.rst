@@ -3,8 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: S5a — compile and invoke
-one zero-argument service.**
+the remaining work and gives acceptance criteria. **Review S5a before starting S5b.**
 
 Completed foundation
 ++++++++++++++++++++
@@ -20,6 +19,10 @@ Completed foundation
   consumer can rebuild after a provider removes a root.
   See `Resource output <design.rst#resource-output>`_ and the ``multiple_roots``,
   ``equal_roots``, ``root_collision`` and ``output_recovery`` workspaces.
+* S5a (``12fe8d083`` through ``a43955d5b``): `Object services <design.rst#object-services>`_ and
+  `Service providers <design.rst#service-providers>`_. The ``object_services``,
+  ``unsupported_services`` and ``service_identity`` workspaces cover declaration,
+  discovery, output, runtime invocation and provider selection.
 
 Module-scope import checks (``b33576bfd``, ``1f3185243``) and project ownership
 (``c7f4dc44c``) precede S4. Its follow-ups protect manual files, validate aliases
@@ -48,44 +51,6 @@ generated services and actors in a fresh runtime without probes.
 Initialization hooks (``@mark.init_hook``), ``ctx_actor``, UI markers and the
 legacy ``System``, ``SystemJob`` and cache infrastructure are outside this migration.
 
-S5a — Object services and provider identity
-+++++++++++++++++++++++++++++++++++++++++++
-
-First prove the production path with a module that has no tests. Register
-``@mark.service`` and ``@mark.service()`` for synchronous zero-argument free
-functions. Declare the constructor at import, return the original function and
-register its decoder. Emit the attribute, service type, service and ``service_actor``
-using the loaded object adapter. S4 names the type; supply naming for the service
-instance and actor. Verify two services in one file and diagnose unsupported forms.
-
-Use the real base system and adapter resources. The marker-only base subset in
-``test/test_rc.py`` is insufficient. In a fresh process, register the reloaded type
-and actor in memory for ``setup_system`` until S5b. Check the selected implementation,
-reuse within one subsystem and isolation across subsystems. A manual YAML registration
-referring to generated roots would violate the input rules.
-
-Keep ordinary import discovery. Declaring a service does not run its body.
-Verify that a type bound at module scope is emitted without tests. For a type
-looked up only in the service body, check that it is absent without local tests
-and included when a local test calls the function. Invoke both working variants
-in a fresh runtime.
-
-Before choosing configuration representations, check the controller inventory in
-S7. Zero-argument services need no controller; defer the detailed mapping to S7.
-
-Then index manual and compiled providers. Define which manual configuration layers
-are active, including files without module targets. Use their actual registrations;
-do not require hand-written probe configurations. Verify local and imported name
-visibility, missing and duplicate manual providers, ambiguity and intentional overrides.
-
-Check three distinct identities: provider Path and declaration key, visible service
-name, and runtime ``service_creg`` type key. Two aliases can name one provider.
-Conversely, two projects with ``widget`` in ``widget.dyn.py`` can produce equal
-zero-field service types: the loader uses the file stem, and the last typed entry
-wins. Exercise both layer orders. Independent providers used together must either
-remain distinguishable or produce a diagnostic naming both; do not reject providers
-merely because unrelated projects define the same service.
-
 S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
 
@@ -93,6 +58,11 @@ Generate project ``service_creg`` registrations. Specify who passes the generate
 ``system_config`` to ``setup_system`` and in what order relative to manual layers.
 Loading definitions alone does not activate a layer. Recheck S5a lookup without
 the in-memory registration, including manual/generated conflicts.
+S5a's ``test/service_runtime.py`` supplies that temporary layer. Keep its checks
+of both layer orders and subsystem isolation. Use the actual runtime type key
+and preserve explicit manual overrides; an equal type from an independent
+declaration is a collision. The S5a index is a post-build snapshot, not a
+readiness test for running jobs (S6b).
 
 Choose a compiler-owned location and reserve it before loading inputs, even on a
 clean build. Apply the same manual-reference and stale-output rules as for module
