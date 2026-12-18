@@ -3,7 +3,8 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: S5a provider discovery.**
+the remaining work and gives acceptance criteria. **Next: implement persistent type
+identity before service provider discovery.**
 
 Completed foundation
 ++++++++++++++++++++
@@ -22,6 +23,9 @@ Completed foundation
 * Initial S5a (``12fe8d083``, ``ceb9b99d7``): `Object services <design.rst#object-services>`_.
   The ``object_services`` and ``unsupported_services`` workspaces cover declaration,
   output and runtime invocation.
+* Structured resource loading (``b240be6e8``): ``load_resources()`` returns decoded
+  YAML definitions and their reference maps. Boot tests cover equal pieces, repeated
+  spellings, module-relative names and aliases. See `Imports <design.rst#imports>`_.
 
 Module-scope import checks (``b33576bfd``, ``1f3185243``) and project ownership
 (``c7f4dc44c``) precede S4. Its follow-ups protect manual files, validate aliases
@@ -35,7 +39,8 @@ Working rules
 Review each stage before advancing. Update ``design.rst`` with decisions, implemented
 behavior, remaining limitations and the workspaces that exercise them. Keep code and
 its resource registrations together. Use additional worker configurations for test-only
-markers. Keep the current scheduler, message jobs and runtime resource formats.
+markers. Keep the current scheduler and message jobs. Isolate the type representation
+change below from registration generation.
 
 Use provider Paths and semantic keys for dependencies. Only a target's owner constructs
 its name. Preserve project-local classification and publication: foreign tests consume
@@ -50,6 +55,32 @@ generated services and actors in a fresh runtime without probes.
 Initialization hooks (``@mark.init_hook``), ``ctx_actor``, UI markers and the
 legacy ``System``, ``SystemJob`` and cache infrastructure are outside this migration.
 
+Before provider discovery — Persistent type identity
+++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+See `Persistent type identity <design.rst#persistent-type-identity-planned>`_.
+Add a ``service_identity`` workspace as the end-to-end check. Implement in dependency order:
+
+1. **Runtime representation.** Carry IDs through record and exception meta types,
+   animation, equality and hashing. Test a serialized round trip in a fresh boot.
+   In one boot, load the original and a renamed copy together: a value from either
+   must pass field validation against the other. ``TRecord`` currently checks object
+   identity there. Check registry caches and reverse conversion too. Change the
+   wire format directly: no existing serialized data needs to be preserved.
+2. **Source metadata.** Share sidecar lookup between ``.types``, manual resources
+   and RC. Validate keys and UUIDs. Provide an allocation pass for new declarations
+   that preserves existing IDs. Proposed safeguard: ordinary builds and boot only
+   read IDs. Report missing entries and orphaned sidecars together before allocating
+   replacements, so a forgotten rename can be repaired. Never infer a move from
+   equal fields. Seed the bootstrap projects before requiring IDs to boot RC.
+3. **Generated types.** Discover local type keys from accepted constructors on the
+   master. Use the same ID for provider indexing, resource roots and runtime reload.
+   Keep allocation out of worker retries and previous generated YAML. Check clean
+   builds, rebuilds and one versus four workers with the same sidecars.
+4. **Runtime selection.** For both manual and generated services, load independently
+   declared ``widget`` types in one system. Each instance must select its own actor
+   in both layer orders. Check moves, cross-project copies, fresh IDs and changed fields.
+
 S5a — Provider discovery
 ++++++++++++++++++++++++
 
@@ -57,12 +88,8 @@ Index manual and compiled providers. Define which manual configuration layers
 are active, including files without module targets. Use their actual registrations;
 do not require hand-written probe configurations. Verify local and imported name
 visibility, missing and duplicate manual providers, ambiguity and intentional overrides.
-
-Check three distinct identities: provider Path and declaration key, visible service
-name, and runtime ``service_creg`` type key. Two aliases can name one provider.
-Conversely, two projects with ``widget`` in ``widget.dyn.py`` can produce equal
-zero-field service types: the loader uses the file stem, and the last typed entry
-wins. Exercise both layer orders.
+Keep source attribution separate from runtime equality. Specify how to diagnose
+competing registrations for intentional copies of one type.
 
 S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
@@ -71,9 +98,10 @@ Generate project ``service_creg`` registrations. Specify who passes the generate
 ``system_config`` to ``setup_system`` and in what order relative to manual layers.
 Loading definitions alone does not activate a layer. Recheck S5a lookup without
 the in-memory registration, including manual/generated conflicts.
-S5a's ``test/service_runtime.py`` supplies that temporary layer. Keep its checks
-of subsystem isolation. Use the actual runtime type key and preserve explicit
-manual overrides.
+S5a's ``test/service_runtime.py`` supplies that temporary layer. Check both layer
+orders and subsystem isolation. Use the actual runtime type key and preserve explicit
+manual overrides. Independently declared services must coexist even with identical
+names and fields.
 
 Choose a compiler-owned location and reserve it before loading inputs, even on a
 clean build. Apply the same manual-reference and stale-output rules as for module
