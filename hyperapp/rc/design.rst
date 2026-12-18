@@ -145,6 +145,37 @@ Type not found is not given, and fails the importing target (``type_import_missi
 Types used only in functions are found when the owner's tests call them (``type_import``).
 A module with no local tests gets only the types it uses at import time.
 
+Persistent type identity (planned)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Two teams can independently declare the same empty ``widget`` record and register different
+actors for it. Both actors must work in one system, in either layer order. Conversely, a type
+can move to a renamed module or be copied to another project and still match the original.
+Neither the current location nor the contents of the declaration distinguish these cases.
+
+Give each independent declaration a permanent UUID. Equality requires the same type kind,
+UUID and structure, including the types of the ordered fields. Keeping the UUID but changing
+the structure does not make the versions interchangeable. Module and type names serve lookup
+and display. A service type follows the same rule as any other record.
+
+Keep a version-controlled sidecar per resource module, a flat mapping from local type resource
+key to UUID. For example, ``widget.identities.yaml`` can contain::
+
+  widget.t: 247bfb46-94ad-46c1-9435-a57c2096ef44
+  widget.service.t: 8fae8637-15f8-4c7a-9532-6404f3af928b
+
+The keys locate the entries, not the types' runtime identities. ``widget.dyn.py`` and its
+generated ``widget.resources.yaml`` use the same sidecar. A manual ``widget.resources.yaml``
+uses that convention too. ``widget.types`` defines a separate module ``widget.t``, so its
+sidecar is ``widget.t.identities.yaml``, keyed by local declaration name. Imports and aliases
+reuse the original type. Instances and actors do not get type IDs.
+
+Tooling assigns IDs; developers do not write them in decorators or type declarations.
+Move or copy the sidecar with the module to preserve identity. For a single declaration,
+transfer its entry, changing the local key if necessary. Allocate a fresh ID for an independent
+copy. Sidecars are source inputs: deleting generated resources must never delete or regenerate
+them. A missing entry alone cannot distinguish a new declaration from a forgotten move.
+
 Boot services
 +++++++++++++
 
@@ -647,6 +678,11 @@ selects their respective implementations. The workspace also checks a manual ove
 actual ``pick_refs_cache`` type, inactive registrations, aliases, missing and ambiguous names,
 and two independent manual definitions with equal keys. ``test_manual_provider_uses_the_selected_registry_context``
 checks two equal registries where ``tools:interface.t`` selects a different definition in each.
+
+This collision check describes S5a. With `Persistent type identity (planned)`_, independent
+declarations must coexist as typed registrations. Lookup by the bare name ``widget`` is still
+ambiguous. Qualified references still tell RC which definition a registration selected when
+several locations intentionally carry the same type.
 
 Planned service configuration, fixtures and actors
 ++++++++++++++++++++++++++++++++++++++++++++++++++
