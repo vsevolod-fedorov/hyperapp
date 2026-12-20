@@ -151,7 +151,7 @@ Session I4 — Carry IDs through every producer
 Session I5 — Compile type modules into readable YAML
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Agree on `compiler bootstrap <design.rst#type-module-compilation>`_ first.
+Follow the `compiler bootstrap contract <design.rst#type-module-compilation>`_.
 
 1. **Resolve workspace types inside RC.** Separate the type source reader from
    the runtime path. Admit RC-generated ``*.t.resources.yaml`` only at reserved
@@ -169,10 +169,11 @@ Agree on `compiler bootstrap <design.rst#type-module-compilation>`_ first.
    with malformed YAML and compare with a clean build. Verify a changed source
    with valid new IDs regenerates the file. Test explicit type-only compilation
    with a failing unrelated dyn test.
-3. **Switch bootstrap and runtime to YAML only.** Use a working RC to generate
-   the initial ``base`` and ``rc`` type resources before removing the old runtime
-   parser path. Migrate test boot resources too. Start RC from the chosen bootstrap
-   artifact, explicitly compile a separate clean workspace and compare exact YAML.
+3. **Switch bootstrap and runtime to YAML only.** Generate and commit the initial
+   ``base`` and ``rc`` type resources with the switch away from runtime parsing.
+   Migrate test boot resources too. Start RC from a fresh checkout without a
+   preliminary build. Explicitly regenerate the bootstrap types in a separate
+   clean workspace and require byte-for-byte agreement with the committed YAML.
    Boot without ``.types`` or sidecars and with deliberately broken source inputs.
    Missing required type YAML must fail without writes or automatic compilation.
    Verify explicit regeneration using a separate working compiler.

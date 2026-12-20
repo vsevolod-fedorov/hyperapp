@@ -386,14 +386,12 @@ tests. This permits explicit regeneration even while a bootstrap project's tests
 depend on features still under development. The normal full build still checks
 the whole project.
 
-**Open: how is the first runnable compiler supplied?** An RC installation needs
-compiled type resources before it can compile any workspace. Proposed: check in
-the RC-produced ``*.t.resources.yaml`` for ``base`` and ``rc`` so a checkout can
-start immediately. Regenerate them explicitly using a working RC and verify the
-diff. Alternatively, require a separately installed compiler with its own matching
-resources. In either case keep the running compiler's inputs separate from the
-workspace outputs it is replacing. If its own resources are missing, use a known
-working compiler to rebuild them; there is no automatic bootstrap compilation.
+**Bootstrap:** check in RC's generated ``*.t.resources.yaml`` for ``base`` and
+``rc`` so a fresh checkout can start RC. When changing these type sources,
+explicitly regenerate and commit the matching output with them. Boot reads
+the checked-in resources; compiling the workspace ignores those same files and
+rebuilds them from source. If the running compiler's resources are missing or
+broken, use a working checkout to rebuild them. Boot never invokes compilation.
 
 Boot services
 +++++++++++++
