@@ -1,7 +1,6 @@
 # meta type is type for storing types themselves as data
 
 from .htypes import (
-    BUILTIN_MODULE_NAME,
     Type,
     tNone,
     tString,
@@ -12,24 +11,24 @@ from .htypes import (
     TOptional,
     TList,
     )
-from .record import TRecord
+from .record import TRecord, builtin_record
 from .exception import TException
 from .hyper_ref import ref_t
 from .phony_ref import phony_ref
 
 
-builtin_mt = TRecord(BUILTIN_MODULE_NAME, 'builtin_mt', {
+builtin_mt = builtin_record('builtin_mt', {
     'name': tString,
     })
 
 
 # Produced by type module parsed, removed by loader.
-name_mt = TRecord(BUILTIN_MODULE_NAME, 'name_mt', {
+name_mt = builtin_record('name_mt', {
     'name': tString,
     })
 
 
-optional_mt = TRecord(BUILTIN_MODULE_NAME, 'optional_mt', {
+optional_mt = builtin_record('optional_mt', {
     'base': ref_t,
     })
 
@@ -39,7 +38,7 @@ def optional_from_piece(piece, pyobj_creg):
     return TOptional(base_t)
 
 
-list_mt = TRecord(BUILTIN_MODULE_NAME, 'list_mt', {
+list_mt = builtin_record('list_mt', {
     'element': ref_t,
     })
 
@@ -49,19 +48,19 @@ def list_from_piece(piece, pyobj_creg):
     return TList(element_t)
 
 
-field_mt = TRecord(BUILTIN_MODULE_NAME, 'field_mt', {
+field_mt = builtin_record('field_mt', {
     'name': tString,
     'type': ref_t,
     })
 
-record_mt = TRecord(BUILTIN_MODULE_NAME, 'record_mt', {
+record_mt = builtin_record('record_mt', {
     'module_name': tString,
     'name': tString,
     'base': TOptional(ref_t),
     'fields': TList(field_mt),
     })
 
-exception_mt = TRecord(BUILTIN_MODULE_NAME, 'exception_mt', {
+exception_mt = builtin_record('exception_mt', {
     'module_name': tString,
     'name': tString,
     'base': TOptional(ref_t),

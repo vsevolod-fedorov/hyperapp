@@ -1,14 +1,13 @@
 from ..htypes import (
-    BUILTIN_MODULE_NAME,
+    builtin_record,
     tString,
-    TRecord,
     list_mt,
     )
 from ..dict_decoder import NamedPairsDictDecoder
 from ..dict_encoder import NamedPairsDictEncoder
 
 
-list_def_mt = TRecord(BUILTIN_MODULE_NAME, 'list_def_mt', {
+list_def_mt = builtin_record('list_def_mt', {
     'element': tString,
     })
 

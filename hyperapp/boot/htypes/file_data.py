@@ -1,16 +1,15 @@
 from . import (
-    BUILTIN_MODULE_NAME,
-    TRecord,
+    builtin_record,
     tString,
     tBinary,
     )
 
 
-file_data_t = TRecord(BUILTIN_MODULE_NAME, 'file_data', {
+file_data_t = builtin_record('file_data', {
     'data': tBinary,
     })
 
 
-file_data_def_t = TRecord(BUILTIN_MODULE_NAME, 'file_data_def', {
+file_data_def_t = builtin_record('file_data_def', {
     'file_name': tString,
     })

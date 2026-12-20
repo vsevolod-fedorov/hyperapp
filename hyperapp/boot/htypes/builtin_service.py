@@ -1,10 +1,9 @@
 from . import (
-    BUILTIN_MODULE_NAME,
-    TRecord,
+    builtin_record,
     tString,
     )
 
 
-builtin_service_t = TRecord(BUILTIN_MODULE_NAME, 'builtin_service', {
+builtin_service_t = builtin_record('builtin_service', {
     'name': tString,
     })

@@ -1,17 +1,16 @@
 from . import (
-    BUILTIN_MODULE_NAME,
-    TRecord,
+    builtin_record,
     ref_t,
     tString,
     )
 
 
-attribute_t = TRecord(BUILTIN_MODULE_NAME, 'attribute', {
+attribute_t = builtin_record('attribute', {
     'object': ref_t,
     'attr_name': tString,
     })
 
-attribute_def_t = TRecord(BUILTIN_MODULE_NAME, 'attribute_def', {
+attribute_def_t = builtin_record('attribute_def', {
     'object': tString,
     'attr_name': tString,
     })

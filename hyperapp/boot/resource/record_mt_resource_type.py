@@ -1,9 +1,8 @@
 from ..htypes import (
-    BUILTIN_MODULE_NAME,
+    builtin_record,
     tString,
     TList,
     TOptional,
-    TRecord,
     field_mt,
     record_mt,
     )
@@ -11,12 +10,12 @@ from ..dict_decoder import NamedPairsDictDecoder
 from ..dict_encoder import NamedPairsDictEncoder
 
 
-field_def_mt = TRecord(BUILTIN_MODULE_NAME, 'field_def_mt', {
+field_def_mt = builtin_record('field_def_mt', {
     'name': tString,
     'type': tString,
     })
 
-record_def_mt = TRecord(BUILTIN_MODULE_NAME, 'record_def_mt', {
+record_def_mt = builtin_record('record_def_mt', {
     'name': tString,
     'base': TOptional(tString),
     'fields': TList(field_def_mt),

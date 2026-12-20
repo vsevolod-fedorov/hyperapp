@@ -279,6 +279,10 @@ class TRef(TRecord):
         return 'f"{ref_repr(self)}"'
 
 
+def builtin_record(symbol, fields):
+    return TRecord(BUILTIN_MODULE_NAME, symbol, fields)
+
+
 hash_t = tBinary
 
 ref_t = TRef(BUILTIN_MODULE_NAME, 'ref', {

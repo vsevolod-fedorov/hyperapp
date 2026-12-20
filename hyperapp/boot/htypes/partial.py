@@ -1,29 +1,28 @@
 from . import (
-    BUILTIN_MODULE_NAME,
+    builtin_record,
     TList,
-    TRecord,
     ref_t,
     tString,
     )
 
 
-partial_param_t = TRecord(BUILTIN_MODULE_NAME, 'partial_param', {
+partial_param_t = builtin_record('partial_param', {
     'name': tString,
     'value': ref_t,
     })
 
-partial_param_def_t = TRecord(BUILTIN_MODULE_NAME, 'partial_param_def', {
+partial_param_def_t = builtin_record('partial_param_def', {
     'name': tString,
     'value': tString,
     })
 
 
-partial_t = TRecord(BUILTIN_MODULE_NAME, 'partial', {
+partial_t = builtin_record('partial', {
     'function': ref_t,
     'params': TList(partial_param_t),
     })
 
-partial_def_t = TRecord(BUILTIN_MODULE_NAME, 'partial_def', {
+partial_def_t = builtin_record('partial_def', {
     'function': tString,
     'params': TList(partial_param_def_t),
     })
