@@ -59,27 +59,125 @@ Before provider discovery — Persistent type identity
 ++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 See `Persistent type identity <design.rst#persistent-type-identity-planned>`_.
-Add a ``service_identity`` workspace as the end-to-end check. Implement in dependency order:
+Each numbered item below is one proposed commit with its acceptance checks.
+Review each session before the next. Prepare the ID sources and caches first:
+changing the meta records first would leave every producer needing a placeholder
+and RC unable to bootstrap. Make one coordinated wire change, with no legacy reader.
+Use ``a43955d5b`` on ``backup/master-before-type-identity`` for test scenarios only.
 
-1. **Runtime representation.** Carry IDs through record and exception meta types,
-   animation, equality and hashing. Test a serialized round trip in a fresh boot.
-   In one boot, load the original and a renamed copy together: a value from either
-   must pass field validation against the other. ``TRecord`` currently checks object
-   identity there. Check registry caches and reverse conversion too. Change the
-   wire format directly: no existing serialized data needs to be preserved.
-2. **Source metadata.** Share sidecar lookup between ``.types``, manual resources
-   and RC. Validate keys and UUIDs. Provide an allocation pass for new declarations
-   that preserves existing IDs. Proposed safeguard: ordinary builds and boot only
-   read IDs. Report missing entries and orphaned sidecars together before allocating
-   replacements, so a forgotten rename can be repaired. Never infer a move from
-   equal fields. Seed the bootstrap projects before requiring IDs to boot RC.
-3. **Generated types.** Discover local type keys from accepted constructors on the
-   master. Use the same ID for provider indexing, resource roots and runtime reload.
-   Keep allocation out of worker retries and previous generated YAML. Check clean
-   builds, rebuilds and one versus four workers with the same sidecars.
-4. **Runtime selection.** For both manual and generated services, load independently
-   declared ``widget`` types in one system. Each instance must select its own actor
-   in both layer orders. Check moves, cross-project copies, fresh IDs and changed fields.
+Session I1 — Allocate source IDs without RC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Inventory manual declarations.** Share the sidecar reader and path rules between
+   the loader and a standalone check command. Use the real ``.types`` parser and
+   manual resource definitions; count local declarations, not references. Resolve
+   indirect type headers where supported or diagnose them, never guess from ``.t``.
+   Verify ``x.types`` beside ``x.resources.yaml``, different local key and type name,
+   exceptions, aliases, lists, options, forward references, nested directories and
+   in-memory trees. Reject duplicate keys, invalid IDs and malformed input with
+   locations. Check that generated bodies are never parsed.
+2. **Allocate and move entries explicitly.** Provide a dry run and explicit write
+   operation. Check add, move, rename, copy with retained ID, independent fork,
+   removal and reintroduction. A forgotten sidecar should show both missing and
+   orphaned entries when available. Refuse ambiguous bulk repairs, occupied
+   destinations and changed inputs. Failed validation writes nothing; a second
+   allocation changes no bytes. Verify operation when ``base`` itself lacks IDs.
+3. **Seed handwritten sources.** Commit the generated metadata separately for review.
+   The initial inventory outside ``test/`` is 52 record declarations in ``.types``
+   and 30 manual record definitions across 40 files in ``base`` and ``rc`` combined.
+   Also cover boot fixtures, base tests, ``rc_test`` and its nested workspaces,
+   deduplicating physical files shared by projects. Review intentional sharing
+   explicitly. Check all source keys and a clean second pass before enforcement.
+
+Session I2 — Discover generated declarations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Expose local type keys from accepted constructors.** Give the master one
+   source of names for inventory and emission. Cover both production services and
+   ``test_constructors.dyn.py``. ``multiple_roots`` must report ``first``, ``second``
+   and their shared ``common`` base once each with the ``.service.t`` suffix.
+   Preserve the ``root_collision`` diagnostic. Failed, incomplete, unclassified
+   and test-only declarations must not allocate anything.
+2. **Connect discovery to the allocation tool.** Run the ordinary job graph up to
+   accepted constructors, without building roots or writing resource files. Supply
+   missing generated keys to the same explicit allocator. Keep incomplete inventories
+   separate from known removals. Check retries, cached imports, tests contributing
+   roots and reversed job order. Recheck a workspace after adding a new service
+   without an existing ID. Discovery must work on a clean tree.
+3. **Seed generated fixtures.** Commit source sidecars, not generated YAML. In
+   ``output_recovery`` deliberately share the ``common`` ID between the library
+   root and the sample's child: the test depends on equal pieces. Verify both
+   workspaces independently, including library removal and local fallback.
+
+Session I3 — Preserve the wire description
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Confirm the `reference policy <design.rst#serialization-and-caches>`_ before this
+session. The following assumes names stay in the serialized description.
+
+1. **Keep exact type reverse mappings.** Exercise the existing counterexample:
+   ``left.Error`` and ``right.Error`` currently compare equal. Animate both in
+   either order; each must reverse to its own meta piece and ref. Repeat with
+   lists and options, identical pieces and two boots. Do not change service caching.
+2. **Separate typed Mosaic entries.** Verify distinct refs and decoded types for
+   the same empty tuple with different explicit list types in either order,
+   including incoming capsules. Retain the bool/int distinction. Check phony
+   builtin initialization and unbundling into a fresh registry.
+3. **Enforce expected types on every read path.** Exercise ``decode_capsule``,
+   ``resolve_ref`` and ``summon_with_t`` with equal but distinct expected types
+   and wrong types, on cached and uncached reads. Remove the corresponding
+   ``known-bugs.md`` entries as the failures are covered.
+
+Session I4 — Carry IDs through every producer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Confirm the `generated file policy <design.rst#generated-identities>`_ first.
+
+1. **Bind IDs to declarations.** Retain the local resource key in the resolution
+   context. Supply the checked ID lookup to type modules, manual definitions and
+   master-side constructor hooks. Require a match for every declared key before
+   emission. Test missing static IDs before workers and missing generated IDs as
+   errors of the owning project. Unrelated projects still publish. No normal
+   build writes a sidecar. Cover CLI diagnostics and in-memory compilation.
+2. **Snapshot generated IDs.** Under the proposed policy, emit only the sorted
+   IDs of locally placed definitions, including child types. Use the same generated
+   header rule at load and compile time. Reject missing or extra snapshot entries.
+   Verify exact YAML, clean/rebuild equivalence over invalid previous output,
+   retained output after a failed rebuild and loading without generated sidecars.
+3. **Switch the wire schema.** Add required IDs together to record and exception
+   meta records, all producers, animation and direct callers. Distinguish builtins,
+   declared and projected definition types. Exercise ``test_meta.py``, resource
+   mapping in both directions, CDR, dictionary coders and bundles in a fresh
+   interpreter. Check exact IDs for empty, nested and derived types, invalid wire
+   IDs, and both master and worker bootstrap. No per-process random defaults.
+
+Session I5 — Apply equality and prove runtime selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Use UUID and structure consistently.** Change equality, hashing, instance
+   and subclass checks together. Replace tests equating derived and flattened
+   types with ancestry checks. Exercise records and exceptions, renamed base and
+   field types, a different empty base, field order/name/type changes and changes
+   through a nested list or optional. Check set membership, dictionary lookup,
+   field validation in both directions and repeated boots. Recheck reverse mappings
+   with equal renamed records and their projected YAML types.
+2. **Prove persistence across moves.** Serialize before a directory move, module
+   rename and declaration rename. In a fresh boot load the old bundle and the
+   moved definition; validate the value and dispatch through the new type. Repeat
+   for a cross-project copy, an independent fork and an incompatible same-ID edit.
+   Assert the chosen ref behavior and the actual qualified type selected on reload.
+3. **Prove independent runtime registrations.** Add ``service_identity`` with
+   manual and generated ``widget`` pairs, including same-stem files in one project.
+   In ``test/service_runtime.py`` use reloaded actors and temporary layers in one
+   ``setup_system``. Check left and right results in both orders, repeated lookup,
+   subsystem isolation and an intentional replacement. Compare exact YAML, IDs
+   and refs from fixed inputs with one and four workers, including retries, a
+   second build and a fresh process. Vary discovery order. No provider index needed.
+
+Before S5a targets, run the boot, base and RC suites and compare ``rc.sh`` with
+the pre-change baseline at one and four workers. Account for the existing fixture
+and service injection gaps; require no new failures or bootstrap resource output.
+Review the type and wire contract separately from provider selection.
 
 S5a — Service provider targets
 ++++++++++++++++++++++++++++++
