@@ -39,7 +39,8 @@ def _is_named_tuple(value):
     return all(hasattr(value, field) for field in ['_fields', '_field_defaults', '_replace', '_make'])
 
 
-# Fast alternative for deduce_t service for records.
+# Fast exact-type check. The caller must use the same registry for value and t
+# so that both refer to the same canonical type object.
 def is_record(value, t):
     _t = getattr(value, '_t', None)
     return _t is t
