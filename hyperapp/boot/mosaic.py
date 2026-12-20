@@ -6,10 +6,15 @@ from collections import namedtuple
 
 from .htypes import capsule_t
 from .htypes.deduce_value_type import deduce_value_type_with_list
-from .ref import DecodedCapsule, decode_capsule, make_capsule, make_ref
-from .visual_rep import pprint
+from .ref import decode_capsule, make_capsule, make_ref
 
 log = logging.getLogger(__name__)
+
+
+def _piece_key(piece, t):
+    # Equal values can have different wire types (notably empty lists). Using
+    # the type itself avoids asking for builtin_mt's ref to find its own entry.
+    return (piece, type(piece), t)
 
 
 class Mosaic:
@@ -45,20 +50,22 @@ class Mosaic:
         return rec
 
     def _put(self, piece, t=None):
+        if t is None:
+            t = deduce_value_type_with_list(self._pyobj_creg, piece)
+        key = _piece_key(piece, t)
         try:
-            return self._piece_to_rec[piece, type(piece)]
+            return self._piece_to_rec[key]
         except TypeError as x:
             raise RuntimeError(f"{x}: {piece}")
         except KeyError:
             pass
-        t = t or deduce_value_type_with_list(self._pyobj_creg, piece)
         # make_capsule should be outside the lock as mosaic.put is called somewhere inside it.
         capsule = make_capsule(self._pyobj_creg, piece, t)
         ref = make_ref(capsule)
         with self._lock:
             try:
                 # Check it is not added by another thread.
-                return self._piece_to_rec[piece, type(piece)]
+                return self._piece_to_rec[key]
             except KeyError:
                 pass
             log.debug('Registering piece %r: %s', t.name, piece)
@@ -69,7 +76,7 @@ class Mosaic:
     def _register_capsule(self, piece, t, ref, type_ref, capsule):
         rec = self._Rec(ref, capsule, type_ref, t, piece)
         self._ref_to_rec[ref] = rec
-        self._piece_to_rec[piece, type(piece)] = rec
+        self._piece_to_rec[_piece_key(piece, t)] = rec
         return rec
 
     def add_to_cache(self, piece, t, ref):

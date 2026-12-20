@@ -150,11 +150,11 @@ A module with no local tests gets only the types it uses at import time.
 Persistent type identity
 ++++++++++++++++++++++++
 
-**I2 bootstrap:** handwritten declarations have inline UUIDs and ``.types``
+**I2 bootstrap and Mosaic:** handwritten declarations have inline UUIDs and ``.types``
 modules have matching identity sidecars. The first type YAML is staged in
 ``bootstrap/`` at the repository root. The current loader still reads
-``.types`` and ignores UUIDs. The UUID wire format, validation, allocation and
-emission are planned.
+``.types`` and ignores UUIDs. Typed Mosaic entries are in use; the UUID wire
+format, validation, allocation and emission are planned.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -282,12 +282,17 @@ This removes the need to transport display names separately.
   them to that description, including list and optional wrappers. Keep forward reuse
   of an identical meta piece. Keep CDR decoders tied to the actual type they construct,
   even when another boot has an equal type.
-* ``Mosaic`` currently checks ``(piece, type(piece))`` before considering an explicit
-  type. Cache by the selected wire type as well as value; use the same key on put and
-  capsule registration. Handle the phony bootstrap entry without recursively asking for
-  its type ref. Empty lists are the simplest counterexample. Check expected types on
-  cache hits as well as decode. Ref traversal can reuse a picker for equal structures;
-  equality alone cannot choose the spelling or origin of a resource reference.
+* ``Mosaic`` selects the explicit or deduced wire type before lookup. Local puts,
+  incoming capsules and the phony bootstrap entry use ``(piece, type(piece), t)``.
+  The Python class separates ``True`` from ``1``; the wire type distinguishes
+  empty tuples sent as lists of different element types. Using the type itself
+  avoids looking up the ref of ``builtin_mt`` while finding its own entry.
+  ``base/test/test_bundler.py`` checks both orders through a fresh receiver.
+  This still depends on type equality; the reverse-cache ambiguity for equal
+  types with different descriptions awaits the UUID switch.
+* Check expected types on cache hits as well as decode.
+* Ref traversal can reuse a picker for equal structures; equality alone
+  cannot choose the spelling or origin of a resource reference.
 
 Source identities
 ~~~~~~~~~~~~~~~~~

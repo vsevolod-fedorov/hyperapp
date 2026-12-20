@@ -3,7 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: finish typed caches (I2), then build the UUID-aware runtime loader first (I3).
+the remaining work and gives acceptance criteria. **Next: enforce expected types (I2), then build the UUID-aware runtime loader first (I3).
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -104,10 +104,11 @@ Session I2 — Prepare bootstrap YAML and typed caches
    UUIDs and unchanged I1 signatures for all 80 declarations. The 17 re-exports
    use `aliases <design.rst#type-module-compilation>`_; the 22 list and optional
    helpers are ordinary local definitions. Neither gets an identity entry.
-2. **Separate typed Mosaic entries.** Verify distinct refs and decoded types for
-   the same empty tuple with different explicit list types in either order,
-   including incoming capsules. Retain the bool/int distinction. Check phony
-   builtin initialization and unbundling into a fresh registry.
+2. **Typed Mosaic entries.** ``base/test/test_bundler.py`` puts the same empty
+   tuple under two explicit record-list types in either order, checks deduction
+   separately and verifies both refs and decoded types after unbundling in a
+   fresh registry. ``boot/test/test_mosaic.py`` checks bool/int separation and
+   the phony builtin self-reference.
 3. **Enforce expected types on every read path.** Exercise ``decode_capsule``,
    ``resolve_ref`` and ``summon_with_t`` with equal but distinct expected types
    and wrong types, on cached and uncached reads. Remove the corresponding

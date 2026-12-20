@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from hyperapp.boot.boot import boot, boot_services
+from hyperapp.boot.htypes import TList, list_mt, tNone
 from hyperapp.boot.ref import make_ref
-from hyperapp.boot.boot import boot
 
 TEST_DIR = Path(__file__).parent.resolve()
 
@@ -93,6 +94,38 @@ def test_two_types(htypes, pyobj_creg, mosaic, bundle):
     assert pieces.index(ref_list_mt) < pieces.index(container)
     assert pieces.index(empty_mt) < pieces.index(empty)
     assert pieces.index(simple_mt) < pieces.index(simple)
+
+
+@pytest.mark.parametrize('first, second', [
+    ('empty', 'simple'),
+    ('simple', 'empty'),
+    ])
+def test_empty_lists_keep_their_wire_types(htypes, pyobj_creg, mosaic, bundler, first, second):
+    def list_type(name):
+        return pyobj_creg.animate(list_mt(pyobj_creg.actor_to_ref(getattr(htypes, name))))
+
+    first_t = list_type(first)
+    second_t = list_type(second)
+    first_ref = mosaic.put((), first_t)
+    second_ref = mosaic.put((), second_t)
+    assert first_ref != second_ref
+    assert mosaic.resolve_ref(first_ref).t == first_t
+    assert mosaic.resolve_ref(second_ref).t == second_t
+    assert mosaic.put_for_rec(()).t == TList(tNone)
+    assert mosaic.put((), first_t) == first_ref
+    assert mosaic.put((), second_t) == second_ref
+
+    root = htypes.ref_list(elements=(first_ref, second_ref))
+    bundle = bundler(mosaic.put(root)).bundle
+    receiver = boot_services()
+    receiver.unbundler.register_bundle(bundle)
+    assert receiver.mosaic.resolve_ref(bundle.root).value.elements == (first_ref, second_ref)
+    for ref, sent_t in [(first_ref, first_t), (second_ref, second_t)]:
+        rec = receiver.mosaic.resolve_ref(ref)
+        assert rec.value == ()
+        assert rec.t == sent_t
+        assert rec.t.element_t is not sent_t.element_t
+        assert receiver.mosaic.put_for_rec((), rec.t) is rec
 
 
 def test_type_should_be_before_both_values(htypes, pyobj_creg, mosaic, bundle):
