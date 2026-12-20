@@ -3,8 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: review I2, then build
-the UUID-aware runtime loader first (I3).
+the remaining work and gives acceptance criteria. **Next: I3a, runtime type identity.
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -65,7 +64,7 @@ declaration keys and sidecars. Resolving imports, bases and fields is necessary
 for signatures, not for assigning IDs. Use one resource resolver for that work.
 
 Review each session before the next. Land independent preparations separately.
-I3 through I4b describe the implementation and test order within one coordinated
+I3a through I4b describe the implementation and test order within one coordinated
 switch, not intermediate wire formats. Check the loader against hand-prepared
 resources first. Activate it with its bootstrap files and all producers in I4c.
 Keep each committed checkout runnable without placeholder IDs or a legacy reader.
@@ -117,34 +116,63 @@ Completed on top of ``66e92c20a``. Three independent preparations:
    distinct types and mismatches, including a source outside the local cache.
    The separate reverse-cache bug remains for I3.
 
-Session I3 — Build the UUID-aware runtime loader first
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Session I3a — Runtime type identity
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. **Load resource YAML alone.** Replace ``module_name`` with ``uuid`` on record
-   and exception types, their meta records, constructors and animation. Update
-   both YAML codecs, direct callers and fixtures. Require inline IDs. Distinguish
-   builtins, declared types and YAML projections. Admit marked type YAML at the
-   reserved location, including re-exports. Preserve decoded reference maps.
-   Load the I2 trees without invoking RC or reading ``.types`` or sidecars.
-   Verify that two ``x.t:item`` declarations with the same shape but different
-   UUIDs load as distinct types in either order. Missing required YAML or
-   invalid IDs must fail without writes or compilation.
-2. **Validate before use.** Reject conflicting static and received descriptions
-   before caching or use. Exercise both orders, unused declarations and a bundle
-   arriving after boot. Vary kind, name, base (even empty), field order, field
-   names and types, including nested lists and options.
-3. **Switch runtime identity as a unit.** Change equality, hashing, instance and
-   subclass checks together. Replace flattened equality assertions with ancestry
-   checks. With distinct IDs, ``left.Error`` and ``right.Error`` must reverse to
-   their own pieces and refs in either order. Repeat for records, lists, options
-   and projected YAML types. Remove the reverse-cache bug entry when covered.
-4. **Check wire and Python names.** Exercise ``test_meta.py``, resource mappings,
-   CDR, dictionary coders and fresh-interpreter bundles. Check exact IDs for
-   empty, nested and derived types and reject invalid wire IDs. Verify the
-   `class name example <design.rst#python-class-names>`_ across boots, hash seeds
-   and creation orders. Force a short-label collision; qualified names and
-   dispatch must distinguish the UUIDs in either order. Check concurrent first
-   use and repeated instances. Neither Python name may affect the wire or YAML.
+Replace ``module_name`` with ``uuid`` on record and exception types. Distinguish
+declared types, reserved builtins and YAML projections. Freeze declared and
+flattened fields separately. Change equality, hashing, instance and subclass
+checks together. Replace flattened equality assertions with ancestry checks.
+Exercise direct construction and equal types from independent registries.
+
+Verify the `class name example <design.rst#python-class-names>`_ across boots,
+hash seeds and creation orders. Force a short-label collision; qualified names
+and dispatch must distinguish the UUIDs in either order. Check concurrent first
+use and repeated instances.
+
+Session I3b — Wire format and declaration validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Replace ``module_name`` in both meta records, animation and direct callers.
+Exercise ``test_meta.py``, CDR, dictionary coders and fresh-interpreter bundles.
+Check exact IDs for empty, nested and derived types and reject invalid wire IDs.
+Neither Python class name may affect the wire or YAML.
+
+Share validation across loading and animation within a boot. Reject conflicts
+before caching or use. Vary kind, name, base (even empty), field order, field
+names and types, including nested lists and options. Exercise both orders and
+a bundle arriving after boot. Use the bundler's types-before-instances order
+(``base/test/test_bundler.py``). Reject a conflicting base or field type
+before decoding the instance, even when the enclosing description arrives
+first. Reject an instance with a missing type at that capsule; do not buffer
+or reorder instances. Verify that previously validated types remain usable.
+
+Session I3c — YAML-only runtime loader
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Separate runtime file collection from RC workspace collection. Check that boot
+never opens ``.types`` or sidecars, even when present. Require inline UUIDs
+for records and exceptions. Round-trip a base, derived and empty exception
+in a dedicated YAML fixture: the I2 tree contains only record declarations.
+Check projected types and decoded reference maps. Admit marked type YAML at
+the reserved location. Resolve forward aliases and re-exports, rejecting
+alias/definition collisions after standard YAML decoding.
+
+Verify that two ``x.t:item`` declarations with the same shape but different
+UUIDs load as distinct types in either order. Reject conflicting declarations
+even when unused. Missing required YAML or invalid IDs must fail without
+writes or compilation.
+
+Session I3d — Verify the staged bootstrap
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Overlay the I2 trees on the corresponding runtime inputs for tests only.
+Boot master, worker and test configurations without invoking RC. Verify distinct
+dispatch for the two ``internal_error_result`` types and exact expected-type
+checks across boots. With distinct IDs, ``left.Error`` and ``right.Error``
+must reverse to their own pieces and refs in either order. Repeat for records,
+lists, options and projected YAML types. Remove the reverse-cache bug entry
+when covered. Leave installation at the live paths to I4c.
 
 Session I4a — Compile static types with the shared resolver
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -161,7 +189,8 @@ Session I4a — Compile static types with the shared resolver
    bases or fields. Do not allocate for aliases or wrappers. Cover missing
    sidecars, entries and IDs, two new types in different files with a forward
    dependency, ambiguous additions, explicit empty entries and unrelated
-   orphans. Reject malformed inputs and duplicate keys with source locations.
+   orphans. Reject malformed sidecars and duplicate sidecar keys with source
+   locations.
 3. **Resolve once.** Register UUID-bearing definitions alongside handwritten
    definitions. Reuse the loader's name lookup and resolution for both. Never
    reparse handwritten YAML to recover IDs. Check shadowing, indirect headers,
@@ -177,6 +206,11 @@ Session I4a — Compile static types with the shared resolver
    explicitly reused IDs constrained by retained entries. Verify every I1
    signature across the boot, base and RC workspaces, including workspaces
    nested under ``rc_test``. Require no sidecar edits on these inputs.
+   In one compiler boot, compile a valid workspace, reject a conflicting
+   build, repair it and compile again. Include a new UUID whose first attempted
+   description fails its recorded signature. Verify the repaired description
+   resolves to the same types and refs as in a fresh boot, and the original
+   validated UUID still rejects a conflicting description.
 5. **Persist validated identities during ordinary builds.** Cover CLI and
    in-memory compilation. Static errors must precede workers and writes. Return
    sidecar edits separately, preserve unused entries, replace changed files

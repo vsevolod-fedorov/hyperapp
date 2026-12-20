@@ -201,12 +201,23 @@ Runtime types and values
   including builtin symbols and list/optional nesting. Two different empty bases give
   different ancestry even with the same flattened fields. Check each referenced
   declaration in its own right. Reject a conflicting description before caching a
-  type, decoding its instances or publishing output. Include incoming bundle types;
-  validate what is known on receipt and check dependencies as they become available.
+  type, decoding its instances or publishing output. The bundler ensures that
+  all types needed to decode an instance are available before its capsule,
+  including base and field types. Process capsules in order. A description
+  can refer to another description later in the bundle; check what is known
+  on receipt and complete validation before use. Reject an instance missing
+  a required type rather than deferring it or reordering capsules.
   Enable validation, UUID equality, hashing and ancestry checks with the wire
   change. For example, ``job/import.types`` and ``job/test.types`` have identical
   ``internal_error_result`` fields but must dispatch to different handlers from
   the first boot.
+* One compiler boot can run ``compile_resources`` repeatedly. Check each run
+  against the boot's validated declarations, including those already in use by
+  cached actors. Keep tentative workspace declarations and allocations local to
+  that run. A rejected description must neither reserve its UUID nor leave a
+  reusable type, decoder or reverse mapping behind. A repaired build must work
+  in the same boot without clearing previously validated identities. Persisting
+  an independently validated sidecar on partial failure follows the rules below.
 * Once validated, the UUID suffices for equality and hashing of declared types.
   Keep the original declared fields separate from the flattened field mapping used
   for construction and codecs. Freeze both; no mutation after validation. Keep
@@ -313,8 +324,8 @@ types. Keep these operations separate:
 2. Register the UUID-bearing definitions and handwritten resources together.
    Use the existing resource resolver for imports, aliases, bases and fields.
    Read manual UUIDs through the record and exception codecs, including for
-   indirect type headers. Reject duplicate keys while decoding. Neither a
-   ``.t`` suffix nor a reverse lookup by piece identifies a declaration.
+   indirect type headers. Neither a ``.t`` suffix nor a reverse lookup by
+   piece identifies a declaration.
 3. Validate and fingerprint the resolved descriptions before workers or writes.
    Use the same definitions for the target graph and for emission. Keep the
    selected resource keys for references: even identical copies of one UUID
@@ -324,6 +335,13 @@ Preserve import precedence: search manual exports before type exports, nearest
 directory first within each search, then imported projects. Cover re-exports,
 forward bases and the two ``sample_2`` modules in ``resolve_mixed_imports``.
 Fields still use names known to the parser.
+
+For resource YAML, keep PyYAML's standard ``SafeLoader``. A repeated literal
+mapping key takes its last value, including in ``definitions``, ``aliases``
+and field mappings. Detecting repetitions before construction would require
+custom loading for little benefit. Validate the resulting mappings: an alias
+and a definition with the same name still collide, and distinct keys cannot
+hide conflicting declarations of one UUID or duplicate registrations in a layer.
 
 Keep a version-controlled sidecar per compiled module declaring types, keyed by local type resource
 key. A UUID alone detects conflicts between two available declarations but cannot
@@ -450,6 +468,9 @@ just as for application projects. Runtime boot, including RC's own startup, load
 resource YAML. It never parses ``.types``, consults identity sidecars or invokes
 compilation, even when output is missing or stale. Python modules still reference
 their Python source files.
+Filter out ``.types`` and identity sidecars before reading file contents for
+runtime boot. RC collects these inputs separately for the workspace it compiles,
+even when the two trees share a directory.
 
 ``palette.types`` plus ``palette.t.identities.yaml`` produces
 ``palette.t.resources.yaml``. Keep ``palette.t:color`` references. The loader
