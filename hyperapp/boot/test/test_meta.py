@@ -108,10 +108,10 @@ def test_based_record(mosaic, pyobj_creg, init):
         field_mt('string_field', mosaic.put(builtin_mt('string'))),
         ))
     t = pyobj_creg.animate(piece)
-    assert t == TRecord(module_name, name, {
-        'int_field': tInt,
-        'string_field': tString,
-        })
+    assert t.base is pyobj_creg.animate(base_piece)
+    assert t.base.declared_fields == {'int_field': tInt}
+    assert t.declared_fields == {'string_field': tString}
+    assert list(t.fields.items()) == [('int_field', tInt), ('string_field', tString)]
 
 
 def test_empty_record(mosaic, pyobj_creg, init):
@@ -159,10 +159,10 @@ def test_based_exception(mosaic, pyobj_creg, init):
         field_mt('string_field', mosaic.put(builtin_mt('string'))),
         ))
     t = pyobj_creg.animate(piece)
-    assert t == TException(module_name, name, {
-        'int_field': tInt,
-        'string_field': tString,
-        })
+    assert t.base is pyobj_creg.animate(base_piece)
+    assert t.base.declared_fields == {'int_field': tInt}
+    assert t.declared_fields == {'string_field': tString}
+    assert list(t.fields.items()) == [('int_field', tInt), ('string_field', tString)]
 
 
 def test_empty_exception(mosaic, pyobj_creg, init):

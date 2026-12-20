@@ -4,8 +4,7 @@ import sys
 from functools import cached_property
 from keyword import iskeyword
 
-from ..util import is_dict_inst
-from .htypes import BUILTIN_MODULE_NAME, Type, tString, tBinary
+from .htypes import BUILTIN_MODULE_NAME, StructuredType, ModuleNamedType, tString, tBinary
 
 
 CHECK_FIELD_TYPES = True
@@ -177,20 +176,16 @@ def _namedtuple(typename, field_names, verbose=False, rename=False, str_fmt=None
     return result
 
 
-class TRecord(Type):
+class TRecord(StructuredType, ModuleNamedType):
 
     _used_type_names = {}  # type name -> module_name
 
     def __init__(self, module_name, name, fields=None, base=None, verbose=False):
         assert module_name
         assert name
-        assert fields is None or is_dict_inst(fields, str, Type), repr(fields)
         assert base is None or isinstance(base, TRecord), repr(base)
         super().__init__(module_name, name)
-        self.fields = fields or {}
-        if base:
-            self.fields = {**base.fields, **self.fields}
-        self.base = base
+        self._init_fields(fields, base)
         self._eq_key = (self._module_name, self._name, *self.fields.items())
         self._hash = hash(self._eq_key)
         self._verbose = verbose

@@ -61,13 +61,12 @@ def a_record_t(pyobj_creg, mosaic, init):
 def test_definition_type_based(resource_type_factory, init, a_record_t):
     resource_type = resource_type_factory(a_record_t)
     log.info("definition_t: %r", resource_type.definition_t)
-    expected_base_t = TRecord('a_module', 'base_record_def', {
-        'a_ref_opt': TOptional(tString),
-        })
-    assert resource_type.definition_t == TRecord('a_module', 'a_record_def', {
-        'a_ref_opt': TOptional(tString),
-        'a_ref_list': TList(tString),
-        }, base=expected_base_t)
+    definition = resource_type.definition_t
+    assert definition.name == 'a_record_def'
+    assert definition.base.name == 'base_record_def'
+    assert definition.base.declared_fields == {'a_ref_opt': TOptional(tString)}
+    assert definition.declared_fields == {'a_ref_list': TList(tString)}
+    assert list(definition.fields) == ['a_ref_opt', 'a_ref_list']
 
 
 def test_mapper(resource_type_factory, init):

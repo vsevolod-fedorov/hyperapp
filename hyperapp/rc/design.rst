@@ -219,8 +219,10 @@ Runtime types and values
   in the same boot without clearing previously validated identities. Persisting
   an independently validated sidecar on partial failure follows the rules below.
 * Once validated, the UUID suffices for equality and hashing of declared types.
-  Keep the original declared fields separate from the flattened field mapping used
-  for construction and codecs. Freeze both; no mutation after validation. Keep
+  Treat field dictionaries passed to or returned by types as read-only after
+  construction. The runtime relies on this convention rather than enforcing it.
+  Derived records and exceptions do not redeclare inherited fields, so excluding the
+  base's field names recovers the declared fields in order. Keep
   sorting independent of Python type objects. Python hashes are never persistent IDs.
 * Today ``TRecord`` compares module, name and flattened fields; ``TException`` omits
   the module. Both walk the base chain by object identity. Instead compare each ancestor

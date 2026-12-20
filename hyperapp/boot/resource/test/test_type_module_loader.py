@@ -169,13 +169,18 @@ def test_types(pyobj_creg, loader):
     dir = 'types'
     resources = loader({'a-project': dir}).resources
 
-    assert (pyobj_creg.animate(resources['a-project', ('module_1.t',), 'record_1'])
-            == TRecord('module_1', 'record_1', {'int_field': tInt}))
-    assert (pyobj_creg.animate(resources['a-project', ('module_1.t',), 'record_2'])
-            == TRecord('module_1', 'record_2', {'int_field': tInt, 'string_field': tString}))
-
-    assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_3'])
-            == TRecord('module_2', 'record_3', {'int_field': tInt, 'string_field': tString, 'datetime_field': tDateTime}))
+    first = pyobj_creg.animate(resources['a-project', ('module_1.t',), 'record_1'])
+    second = pyobj_creg.animate(resources['a-project', ('module_1.t',), 'record_2'])
+    third = pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_3'])
+    assert isinstance(first, TRecord)
+    assert (first.name, second.name, third.name) == ('record_1', 'record_2', 'record_3')
+    assert first.base is None
+    assert first.declared_fields == {'int_field': tInt}
+    assert second.base is first
+    assert second.declared_fields == {'string_field': tString}
+    assert third.base is second
+    assert third.declared_fields == {'datetime_field': tDateTime}
+    assert list(third.fields) == ['int_field', 'string_field', 'datetime_field']
     assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_ref'])
             == TRecord('module_2', 'record_with_ref', {'ref_field': ref_t}))
     assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_opt_ref'])
@@ -223,9 +228,14 @@ def test_exception(pyobj_creg, loader):
     dir = 'exceptions'
     resources = loader({'a-project': dir}).resources
 
-    assert (pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'exception_1'])
-            == TException('exceptions', 'exception_1', {'int_field': tInt}))
-    assert (pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'exception_2'])
-            == TException('exceptions', 'exception_2', {'int_field': tInt, 'string_field': tString}))
+    first = pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'exception_1'])
+    second = pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'exception_2'])
+    assert isinstance(first, TException)
+    assert (first.name, second.name) == ('exception_1', 'exception_2')
+    assert first.base is None
+    assert first.declared_fields == {'int_field': tInt}
+    assert second.base is first
+    assert second.declared_fields == {'string_field': tString}
+    assert list(second.fields) == ['int_field', 'string_field']
     assert (pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'empty_exception'])
             == TException('exceptions', 'empty_exception', {}))

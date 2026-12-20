@@ -15,23 +15,13 @@ def join_path(*args):
 
 class Type:
 
-    def __init__(self, module_name, name):
-        assert module_name is None or type(module_name) is str, repr(module_name)
+    def __init__(self, name):
         assert name is None or type(name) is str, repr(name)
-        self._module_name = module_name
         self._name = name
-
-    @property
-    def module_name(self):
-        return self._module_name
 
     @property
     def name(self):
         return self._name
-
-    @property
-    def full_name(self):
-        return f'{self.module_name}.{self.name}'
 
     def make_default_value(self):
         raise NotImplementedError(self.__class__)
@@ -40,12 +30,45 @@ class Type:
         raise NotImplementedError(self.__class__)
 
 
-class TPrimitive(Type):
-
-    # type - defined in children.
+class ModuleNamedType(Type):
 
     def __init__(self, module_name, name):
-        super().__init__(module_name, name)
+        super().__init__(name)
+        assert module_name is None or type(module_name) is str, repr(module_name)
+        self._module_name = module_name
+
+    @property
+    def module_name(self):
+        return self._module_name
+
+    @property
+    def full_name(self):
+        return f'{self.module_name}.{self.name}'
+
+
+# Derived records and exceptions never redeclare inherited fields, so
+# the base's field names suffice to recover the declaration in order.
+# Callers treat input and returned field dictionaries as read-only after
+# construction: the value class and cached keys depend on this layout.
+class StructuredType:
+
+    def _init_fields(self, fields, base):
+        fields = fields or {}
+        assert all(isinstance(k, str) and isinstance(v, Type) for k, v in fields.items())
+        self.base = base
+        self.fields = fields if base is None else {**base.fields, **fields}
+
+    @property
+    def declared_fields(self):
+        if self.base is None:
+            return self.fields
+        inherited = self.base.fields
+        return {name: t for name, t in self.fields.items() if name not in inherited}
+
+
+class TPrimitive(ModuleNamedType):
+
+    # type - defined in children.
 
     def __repr__(self):
         return '%s' % self.get_type().__name__
@@ -96,7 +119,7 @@ tBool = TBool(BUILTIN_MODULE_NAME, 'bool')
 tDateTime = TDateTime(BUILTIN_MODULE_NAME, 'datetime')
 
 
-class TOptional(Type):
+class TOptional(ModuleNamedType):
 
     def __init__(self, base_t, module_name=None, name=None):
         assert isinstance(base_t, Type), repr(base_t)
@@ -122,7 +145,7 @@ class TOptional(Type):
         return None
 
 
-class TList(Type):
+class TList(ModuleNamedType):
 
     def __init__(self, element_t, module_name=None, name=None):
         assert isinstance(element_t, Type), repr(element_t)

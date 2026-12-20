@@ -2,8 +2,7 @@ import codecs
 import sys
 from keyword import iskeyword
 
-from ..util import is_dict_inst
-from .htypes import Type, tString, tBinary
+from .htypes import StructuredType, ModuleNamedType
 
 
 CHECK_FIELD_TYPES = True
@@ -141,17 +140,13 @@ def _namedtuple(typename, field_names, verbose=False, rename=False, str_fmt=None
     return result
 
 
-class TException(Type):
+class TException(StructuredType, ModuleNamedType):
 
     def __init__(self, module_name, name, fields=None, base=None, verbose=False):
         assert name
-        assert fields is None or is_dict_inst(fields, str, Type), repr(fields)
         assert base is None or isinstance(base, TException), repr(base)
         super().__init__(module_name, name)
-        self.fields = fields or {}
-        if base:
-            self.fields = {**base.fields, **self.fields}
-        self.base = base
+        self._init_fields(fields, base)
         self._named_tuple = _namedtuple(
             name, [name for name in self.fields], verbose, str_fmt=self._str_fmt(), repr_fmt=self._repr_fmt())
         self._eq_key = (self._name, *self.fields.items())
