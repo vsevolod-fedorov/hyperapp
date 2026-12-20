@@ -147,8 +147,13 @@ Type not found is not given, and fails the importing target (``type_import_missi
 Types used only in functions are found when the owner's tests call them (``type_import``).
 A module with no local tests gets only the types it uses at import time.
 
-Persistent type identity (planned)
-++++++++++++++++++++++++++++++++++
+Persistent type identity
+++++++++++++++++++++++++
+
+**I1 seeds only:** handwritten declarations have inline UUIDs and ``.types``
+modules have matching identity sidecars for bootstrap. The current loader
+ignores these IDs. Allocation, validation and the runtime and emission changes
+below are planned.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -286,6 +291,29 @@ This removes the need to transport display names separately.
 Source identities
 ~~~~~~~~~~~~~~~~~
 
+**UUID-aware compilation.** Assigning an ID needs only a local declaration
+key and its sidecar. Computing a signature needs the resolved base and field
+types. Keep these operations separate:
+
+1. Parse each ``.types`` once with ``parse_type_module_source``. Collect local
+   record and exception generators, check for ambiguous additions and assign
+   missing UUIDs in memory before resolving references. Imports, aliases and
+   structural wrappers introduce no new identities.
+2. Register the UUID-bearing definitions and handwritten resources together.
+   Use the existing resource resolver for imports, aliases, bases and fields.
+   Read manual UUIDs through the record and exception codecs, including for
+   indirect type headers. Reject duplicate keys while decoding. Neither a
+   ``.t`` suffix nor a reverse lookup by piece identifies a declaration.
+3. Validate and fingerprint the resolved descriptions before workers or writes.
+   Use the same definitions for the target graph and for emission. Keep the
+   selected resource keys for references: even identical copies of one UUID
+   may need different paths in different modules.
+
+Preserve import precedence: search manual exports before type exports, nearest
+directory first within each search, then imported projects. Cover re-exports,
+forward bases and the two ``sample_2`` modules in ``resolve_mixed_imports``.
+Fields still use names known to the parser.
+
 Keep a version-controlled sidecar per compiled module declaring types, keyed by local type resource
 key. A UUID alone detects conflicts between two available declarations but cannot
 detect an in-place edit after the original disappears. RC must also record a
@@ -294,8 +322,8 @@ rename diagnostics. For example, ``widget.identities.yaml`` could contain
 (fingerprint abbreviated)::
 
   widget.service.t:
-    uuid: 8fae8637-15f8-4c7a-9532-6404f3af928b
     name: widget
+    uuid: 8fae8637-15f8-4c7a-9532-6404f3af928b
     signature: "..."
 
 Fingerprint the kind, type name, base and ordered fields using resolved type IDs and structural
@@ -306,7 +334,7 @@ check can recover history if both the declaration and its baseline are replaced.
 The UUID contract remains
 the developer's responsibility.
 
-Proposed fingerprint format: lowercase SHA-256 hex of compact UTF-8 JSON
+Fingerprint format: lowercase SHA-256 hex of compact UTF-8 JSON
 ``[kind, name, base, [[field, type], ...]]`` without ASCII escaping. Use
 ``record`` or ``exception`` for the kind, null for no base and tagged pairs
 ``["uuid", id]``, ``["builtin", symbol]``, ``["list", type]`` or
@@ -337,7 +365,7 @@ use the same declaration format, for example::
         base: null
         fields: {}
 
-Read and write the UUID in the record and exception resource codecs. Reject
+The UUID-aware record and exception resource codecs read and write the UUID. Reject
 missing and malformed IDs. Preserve forward resolution and each definition's
 reference map. Check conflicting declarations across all inputs. Without a
 historical baseline a lone edited manual definition cannot be distinguished
@@ -358,8 +386,8 @@ Allocation during compilation:
   under a different resource key, move its complete entry. Changing the declared
   name under that UUID is still an error.
 * An unused entry in another module cannot block an addition. A move without
-  its sidecar therefore gets a new identity. Never match by shape or silently
-  prune unused entries.
+  its sidecar therefore gets a new identity. A retained entry still constrains
+  an explicitly reused UUID. Never match by shape or silently prune unused entries.
 * Resolve static declarations before workers. Discover generated declarations
   on the master from accepted constructors, including shared children. A failed
   or incomplete job contributes none. An unmatched key may still be discovered
@@ -368,13 +396,18 @@ Allocation during compilation:
   unwritten. Reuse validated allocations across retries.
 * Sidecars are source, so a later test or output failure does not discard an
   already validated, unambiguous identity. Never write a conflicting sidecar
-  or publish generated resources for a failed project. Return sidecar changes separately
-  from generated files, including on partial failure. The CLI writes each
-  sidecar atomically before publishing dependent YAML. Rebuilding with those
-  sidecars changes no IDs or bytes.
+  or publish generated resources for a failed project. Return only changed
+  files in ``CompileResult.sidecar_tree``, keyed like ``resource_tree``, even on
+  partial failure. For an in-memory rebuild, overlay both trees on the inputs.
+  The CLI replaces each changed sidecar atomically before publishing dependent
+  YAML. A failed replacement stops publication without rolling back earlier
+  replacements. Rebuilding with those sidecars changes no IDs or bytes.
 
 Generated identities
 ~~~~~~~~~~~~~~~~~~~~
+
+Supply real IDs to all generated type constructors before activating the new
+wire format. Reuse the static compiler's allocation and signature checks.
 
 The worker still declares ``service:<name>``. The master looks up ``<name>.service.t``
 at the provider Path **before** building the type, its instance or any refs. Derive
@@ -395,6 +428,9 @@ bundles still carry values and types between processes.
 
 Type module compilation
 ~~~~~~~~~~~~~~~~~~~~~~~
+
+I1 reserves the IDs in ``*.t.identities.yaml``; it does not yet emit
+``*.t.resources.yaml``. The following contract applies after the switch.
 
 **Only RC compiles types.** The user explicitly runs RC for ``base`` and ``rc``
 just as for application projects. Runtime boot, including RC's own startup, loads
@@ -444,10 +480,12 @@ the whole project.
 Use the generated header so RC owns subsequent regeneration. Supply matching
 sidecars up front: otherwise the first compile would allocate different UUIDs.
 Supply inline UUIDs for handwritten definitions before fingerprinting compiled
-types that refer to them. Check in the marked bootstrap YAML with the loader
-switch, including types needed to boot the test projects. The same switch must
-enable RC to emit type YAML for a clean workspace: runtime reload tests cannot
-depend on checked-in output in the workspace under test.
+types that refer to them. Implement and test the UUID-aware runtime loader
+against the prepared YAML first. It needs no compiler or source identities
+outside the YAML. Then build RC's source reader on the same resolver. Check in
+the marked bootstrap YAML, including test boot resources, when switching the
+wire format and all producers together. RC must then be able to emit type YAML
+for a clean workspace without reading any previous output.
 Verify that RC reproduces the initial types from source without reading the
 seed YAML as workspace input. When changing these type sources,
 explicitly regenerate and commit the matching output with them. Boot reads
