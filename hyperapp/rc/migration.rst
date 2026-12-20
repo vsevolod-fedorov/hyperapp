@@ -65,18 +65,18 @@ changing the meta records first would leave every producer needing a placeholder
 and RC unable to bootstrap. Make one coordinated wire change, with no legacy reader.
 Use ``a43955d5b`` on ``backup/master-before-type-identity`` for test scenarios only.
 
-Session I1 — Allocate source IDs without RC
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Session I1 — Prepare source identities
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. **Inventory manual declarations.** Share the sidecar reader and path rules between
-   the loader and a standalone check command. Use the real ``.types`` parser and
-   manual resource definitions; count local declarations, not references. Resolve
+1. **Inventory source declarations in RC.** Read inline UUIDs from manual
+   resources and sidecars for compiled declarations. Use the real ``.types``
+   parser; count local declarations, not references. Resolve
    indirect type headers where supported or diagnose them, never guess from ``.t``.
    Verify ``x.types`` beside ``x.resources.yaml``, different local key and type name,
    exceptions, aliases, lists, options, forward references, nested directories and
    in-memory trees. Reject duplicate keys, invalid IDs and malformed input with
    locations. Check that generated bodies are never parsed.
-2. **Allocate immutable entries explicitly.** Provide a dry run and explicit write
+2. **Allocate compiled entries explicitly.** Provide a dry run and explicit write
    operation. Assign IDs before fingerprinting references between new declarations.
    Record names and canonical fingerprints. Check add, directory move, unchanged
    copy with retained ID, independent fork, removal and reintroduction.
@@ -84,8 +84,10 @@ Session I1 — Allocate source IDs without RC
    orphaned entries when available. Refuse ambiguous bulk repairs, occupied
    destinations and changed inputs. Failed validation writes nothing; a second
    allocation changes no bytes. Refuse to refresh an existing fingerprint. Verify
-   operation when ``base`` itself lacks IDs.
-3. **Seed handwritten sources.** Commit the generated metadata separately for review.
+   a working compiler can inspect a workspace whose ``base`` lacks sidecars.
+   Never write to manual resource files.
+3. **Migrate declarations.** Supply inline UUIDs for manual YAML and seed
+   ``.types`` sidecars with fingerprints. Review the two inventories separately.
    The initial inventory outside ``test/`` is 52 record declarations in ``.types``
    and 30 manual record definitions across 40 files in ``base`` and ``rc`` combined.
    Also cover boot fixtures, base tests, ``rc_test`` and its nested workspaces,
@@ -127,22 +129,18 @@ Session I3 — Preserve the wire description
 Session I4 — Carry IDs through every producer
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Confirm the `generated file policy <design.rst#generated-identities>`_ first.
-Keep `distribution options <design.rst#runtime-packaging-options-open>`_ separate.
-
-1. **Check IDs and fingerprints against source.** Retain the local resource key in the resolution
-   context. Supply the checked ID lookup to type modules, manual definitions and
-   master-side constructor hooks. Require a match for every declared key before
+1. **Check IDs and fingerprints against source.** Supply the checked sidecar
+   lookup to type modules and master-side constructor hooks. Validate inline
+   manual UUIDs without sidecars. Require a match for every compiled key before
    emission. Reject a rename or schema change against the recorded baseline even
    on a clean build with no other copy. Reject a missing key after renaming a
    service, report available orphan evidence and never allocate on a build.
    Test static inputs before workers and generated declarations as soon as known.
    Cover CLI diagnostics and in-memory compilation.
-2. **Reload generated IDs.** Implement the selected file policy for locally placed
-   types, including children. Verify exact YAML, clean/rebuild equivalence over
-   invalid previous output and the chosen behavior after a failed build or
-   independent fork. Cover missing and mismatched metadata. Do not make source
-   bootstrap depend on packaging or on prior RC output.
+2. **Read and write inline UUIDs.** Share the YAML format for manual and generated
+   records and exceptions, including children. Verify exact output, missing IDs,
+   clean/rebuild equivalence over invalid previous output and unchanged IDs in
+   retained YAML after a failed rebuild. No runtime sidecar lookup.
 3. **Switch the wire schema.** Add required IDs together to record and exception
    meta records, all producers, animation and direct callers. Distinguish builtins,
    declared and projected definition types. Exercise ``test_meta.py``, resource
@@ -150,7 +148,36 @@ Keep `distribution options <design.rst#runtime-packaging-options-open>`_ separat
    interpreter. Check exact IDs for empty, nested and derived types, invalid wire
    IDs, and both master and worker bootstrap. No per-process random defaults.
 
-Session I5 — Apply equality and prove runtime selection
+Session I5 — Compile type modules into readable YAML
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Agree on `compiler bootstrap <design.rst#type-module-compilation>`_ first.
+
+1. **Resolve workspace types inside RC.** Separate the type source reader from
+   the runtime path. Admit RC-generated ``*.t.resources.yaml`` only at reserved
+   type locations. Reuse the exact first-line check for dyn output (LF, CRLF or
+   end of file). Reject and preserve unmarked files and longer lookalike comments.
+   Diagnose a marked orphan against ``.types``, not ``.dyn.py``. Exercise mixed
+   manual/type imports, name shadowing, aliases, same-stem dyn files and orphans.
+   Preserve the prohibition on manual references to generated dyn definitions.
+2. **Emit type resources.** Verify record and exception names, inline IDs, bases,
+   fields, nested wrappers and re-exported names after reloading YAML alone.
+   Compare the actual referenced types, not just successful loading. Include a
+   type-only project, cross-project publication failure, empty modules and clean
+   versus repeated builds. Ensure ``palette.t`` restores module name ``palette``.
+   Assert the exact generated header and blank line. Rebuild over a marked file
+   with malformed YAML and compare with a clean build. Verify a changed source
+   with valid new IDs regenerates the file. Test explicit type-only compilation
+   with a failing unrelated dyn test.
+3. **Switch bootstrap and runtime to YAML only.** Use a working RC to generate
+   the initial ``base`` and ``rc`` type resources before removing the old runtime
+   parser path. Migrate test boot resources too. Start RC from the chosen bootstrap
+   artifact, explicitly compile a separate clean workspace and compare exact YAML.
+   Boot without ``.types`` or sidecars and with deliberately broken source inputs.
+   Missing required type YAML must fail without writes or automatic compilation.
+   Verify explicit regeneration using a separate working compiler.
+
+Session I6 — Apply equality and prove runtime selection
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. **Reject UUID conflicts immediately.** Check one declaration per UUID across
@@ -180,14 +207,15 @@ Session I5 — Apply equality and prove runtime selection
 
 Before S5a targets, run the boot, base and RC suites and compare ``rc.sh`` with
 the pre-change baseline at one and four workers. Account for the existing fixture
-and service injection gaps; require no new failures or bootstrap resource output.
+and service injection gaps; require no new failures or generated dyn resources
+in the bootstrap projects. Check explicit type regeneration separately.
 Review the type and wire contract separately from provider selection.
 
 S5a — Service provider targets
 ++++++++++++++++++++++++++++++
 
 Confirm the `layer and override rules <design.rst#service-provider-targets-planned>`_
-after I5. Keep graph readiness separate from publishing project output. Do not
+after I6. Keep graph readiness separate from publishing project output. Do not
 replay the old index or make a second pass that rediscovers the same providers.
 
 Session P1 — Create targets during discovery
@@ -391,7 +419,7 @@ Before accepting S8b, reconcile ``base/bundler.tests.dyn.py`` separately with
 ``base/test/test_bundler.py``. Pass a single ref, check ``bundle.root``, require
 each needed type before the value and remove the shadowed ``test_size_limit``.
 With one and four workers, require ``rc.sh`` to exit zero with all ``bundler.tests``
-and ``pick_refs.tests`` tests passing and no generated files in the bootstrap projects.
+and ``pick_refs.tests`` tests passing and no generated dyn files in the bootstrap projects.
 
 S8c — Shared fixture modules
 ++++++++++++++++++++++++++++

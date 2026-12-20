@@ -31,10 +31,11 @@ Modules
   Their role comes from incoming imports, not their name or their own source alone. A module cannot be used
   both as fixtures and as ordinary code (including tested code); that is an error.
 
-RC and all projects it depends on (currently ``rc`` and ``base``) use only hand-written
+Currently RC and its dependencies (``rc`` and ``base``) use only hand-written
 ``.resources.yaml`` files. RC must be able to boot before it can generate any resources.
 The ordinary runtime loader reads these projects at startup. They can also be part of the
-workspace being compiled: their tests run without producing resources.
+workspace being compiled: their tests run without producing resources. The planned
+`Type module compilation`_ changes this for type modules only.
 
 During workspace compilation, generated ``.resources.yaml`` files are outputs only.
 The entire first line must be ``# Automatically generated file. Do not edit.`` (LF, CRLF or
@@ -253,7 +254,7 @@ This removes the need to transport display names separately.
 Source identities
 ~~~~~~~~~~~~~~~~~
 
-Keep a version-controlled sidecar per resource module, keyed by local type resource
+Keep a version-controlled sidecar per compiled module declaring types, keyed by local type resource
 key. A UUID alone detects conflicts between two available declarations but cannot
 detect an in-place edit after the original disappears. The allocation tool must
 also record a fingerprint of the declaration. Keep the original names for explicit
@@ -274,29 +275,39 @@ if both the declaration and its baseline are replaced. The UUID contract remains
 the developer's responsibility.
 
 The keys locate the entries, not the types' runtime identities. RC uses this sidecar for
-``widget.dyn.py``. A manual ``widget.resources.yaml`` uses that convention too.
-``widget.types`` defines a separate module ``widget.t``, so its
+``widget.dyn.py``. ``widget.types`` defines a separate module ``widget.t``, so its
 sidecar is ``widget.t.identities.yaml``, keyed by local declaration name. Imports and aliases
 reuse the original type. Instances and actors do not get type IDs.
 
-Tooling assigns IDs; developers do not write them in decorators or type declarations.
+RC tooling assigns IDs for compiled declarations. Developers do not write them
+in decorators or ``.types`` files.
 Move or copy the sidecar with the unchanged module to preserve identity. A YAML key
 may change independently of the declared name. Allocate a fresh ID for an independent
 copy. Sidecars are source inputs: deleting generated resources must never delete or regenerate
 them. A missing entry alone cannot distinguish a new declaration from a forgotten move.
 
-Use the workspace file tree, including in-memory trees. ``TypeModuleLoader`` should
-request IDs only for ``RecordMtGenerator`` declarations (records and exceptions),
-before mapping names to refs. For resource YAML, carry the local key through
-``_Context.from_name_tuple``; it currently drops it. ``RecordMtResourceType.resolve``
-needs that key, not ``value.name`` or a guessed suffix. Identify declarations by the
-resolved meta type. Keep forward resolution and ``LoadedDefinition.references`` intact.
-Manual YAML has a dedicated record codec today; exceptions are declared in ``.types``.
-Do not silently treat an unsupported YAML exception definition as a record.
+For **handwritten resources**, authors supply the UUID directly. RC neither
+allocates it nor maintains a sidecar for that file. Manual and generated YAML
+use the same declaration format, for example::
+
+  definitions:
+    widget.service.t:
+      type: builtin:type:record_mt
+      value:
+        uuid: 8fae8637-15f8-4c7a-9532-6404f3af928b
+        name: widget
+        base: null
+        fields: {}
+
+Read and write the UUID in the record and exception resource codecs. Reject
+missing and malformed IDs. Preserve forward resolution and each definition's
+reference map. Check conflicting declarations across all inputs. Without a
+historical baseline a lone edited manual definition cannot be distinguished
+from its original; preserving the contract there is the author's responsibility.
 
 Proposed workflow:
 
-* Normal boot and compilation only read identities. A separate check lists missing,
+* Normal RC builds only read sidecars. A separate check lists missing,
   unused and orphaned entries together with file, local key and suggested repair.
   Reject malformed mappings, repeated keys before YAML can collapse them, invalid
   UUIDs and conflicting declarations. Reject a changed name or signature against
@@ -310,8 +321,8 @@ Proposed workflow:
   unused keys or reuse a retired key for a new declaration.
   Support transferring, sharing and forking a single entry. A deleted sidecar with
   no surviving evidence of the original needs recovery from version control.
-* Inventory static inputs without booting the projects being repaired. The existing
-  parser needs only ``boot_services``. Discover generated keys separately on the RC
+* Inventory static inputs in RC without booting the projects being repaired.
+  Discover generated keys separately on the RC
   master from accepted constructors after classification, including shared child types.
   Missing static IDs must be repaired first. Incomplete discovery cannot establish
   that an entry is unused. Do not require unrelated failing projects to succeed.
@@ -328,60 +339,61 @@ child such as ``common.service.t`` in ``multiple_roots`` needs an entry even whe
 constructor returns it as an explicit root. Equal repeated requests for that declaration
 share the entry; a different definition claiming the same output key is still an error.
 
-**Open: where does runtime reload get a generated ID?** In both cases RC reads
-the sidecar, checks the declaration and ignores any previous generated YAML. The
-choice concerns loading ``objects.resources.yaml`` after RC has finished.
+RC writes the UUID directly into each generated type definition, including child
+types. The runtime reads only that declaration, never the sidecar. A failed
+rebuild cannot change the UUID in a retained file. YAML remains inspectable;
+bundles still carry values and types between processes.
 
-* **Snapshot:** RC emits the local key-to-UUID mapping alongside ``definitions``.
-  The runtime reads those IDs for generated declarations even if the source sidecar
-  is absent or newer. This pins the IDs of the last successful output. It does not
-  pin the application: ``PythonModuleResourceType.resolve`` still reads the current
-  ``objects.dyn.py`` and external references still resolve against current inputs.
-* **Sidecar only:** manual and generated records use the same loader and validation.
-  Ship the matching sidecar with the module. A missing entry or mismatched name or
-  signature makes the output unloadable. If a developer forks an unchanged type
-  with a fresh UUID at the same key, the old YAML will now load under the new ID.
-  There is no copy of the old UUID in it to detect that change.
+Type module compilation
+~~~~~~~~~~~~~~~~~~~~~~~
 
-For example, ``primary.service.t`` is A in a successful build. An independent fork
-retains the name and fields but gets B. The next build fails. The snapshot still
-loads A; sidecar-only loads B. This is a new identity, not a permitted edit to A.
-Choose one authority for runtime loading, never a fallback between the two.
+**Only RC compiles types.** The user explicitly runs RC for ``base`` and ``rc``
+just as for application projects. Runtime boot, including RC's own startup, loads
+resource YAML. It never parses ``.types``, consults identity sidecars or invokes
+compilation, even when output is missing or stale. Python modules still reference
+their Python source files.
 
-Runtime packaging options (open)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``palette.types`` plus ``palette.t.identities.yaml`` produces
+``palette.t.resources.yaml``. Keep ``palette.t:color`` references and the module
+name ``palette`` (strip the logical ``.t`` suffix when restoring the name). Admit
+generated type YAML at this reserved location; keep rejecting manual ``*.t.resources.yaml``
+and all ``*.t.dyn.py``. A sibling ``palette.dyn.py`` still owns ``palette.resources.yaml``.
 
-Embedding IDs in generated YAML alone leaves ``.types`` and handwritten YAML
-dependent on their sidecars. In particular, ``base`` and ``rc`` must boot from
-source without any generated resources. Distinguish running from a checkout
-from distributing an application:
+Use the same first line and blank separator as for generated dyn resources::
 
-* **Source tree:** read adjacent sidecars for every declaration. The existing
-  workspace reader already collects these files. Packaging the whole tree in an
-  archive hides the file count but still requires matching source and metadata.
-* **Packaged resource tree:** collect the validated declarations into one index
-  inside the package or its project metadata, keyed by project, path and local
-  key. Preserve fingerprints to detect mismatched files. Build the index from
-  one successful input/output set; do not generate it back into the source tree.
-  This retains file-based lookup and requires a packaging step.
-* **Self-describing resource files:** embed identity data in each packaged module.
-  Generated YAML is straightforward. Handwritten YAML needs an exported copy,
-  and ``.types`` needs a representation for embedded IDs or another compiled
-  representation. Avoid rewriting the developer's sources or violating the
-  reserved ``.t`` resource location.
-* **Application bundle:** resolve from source once and ship the entry point's
-  reachable capsules. The subprocess path already sends a bundled main function
-  and starts from ``boot_services`` plus ``register_bundle`` in ``mp_main.py``.
-  With UUID-bearing meta pieces the receiving process needs neither sidecars nor
-  a type index. A distributable application would still need a launcher, Python
-  dependencies and roots for dynamically selected resources. Test completeness
-  without the workspace, including configuration and imports, and exclude
-  machine-specific source-path associations from reproducible packages.
+  # Automatically generated file. Do not edit.
 
-Proposed starting point: use sidecars for source-tree boots and existing bundles
-for subprocesses. Decide separately whether applications need a distributable
-bundle or a file tree that supports lookup by arbitrary resource name. Neither
-format should allocate IDs or permit conflicting type descriptions.
+  definitions:
+
+The exact first line marks compiler ownership, not freshness. On an explicit
+build RC creates missing output and regenerates marked output from current
+sources and sidecars, without parsing its old body. An unmarked file at the
+reserved path is an error; never overwrite it. A marked ``palette.t.resources.yaml``
+without ``palette.types`` is an orphan in the workspace. Runtime loading requires
+no corresponding source file and never triggers regeneration.
+
+RC excludes previous type and dyn outputs from workspace inputs. Before worker
+jobs it resolves current type sources together with manual definitions, including
+forward and mixed imports. Manual references to compiled type modules use these
+current definitions. This does not allow references to generated dyn resources.
+Preserve nearest-module resolution, aliases and re-exported names; a reference to
+an imported type must not introduce another declaration. Represent exceptions,
+bases, ordered fields, list and optional expressions in reloadable YAML. Include
+type-only projects and apply publication checks to the actual emitted references.
+
+Proposed: let the user select just the type modules in RC, without running dyn
+tests. This permits explicit regeneration even while a bootstrap project's tests
+depend on features still under development. The normal full build still checks
+the whole project.
+
+**Open: how is the first runnable compiler supplied?** An RC installation needs
+compiled type resources before it can compile any workspace. Proposed: check in
+the RC-produced ``*.t.resources.yaml`` for ``base`` and ``rc`` so a checkout can
+start immediately. Regenerate them explicitly using a working RC and verify the
+diff. Alternatively, require a separately installed compiler with its own matching
+resources. In either case keep the running compiler's inputs separate from the
+workspace outputs it is replacing. If its own resources are missing, use a known
+working compiler to rebuild them; there is no automatic bootstrap compilation.
 
 Boot services
 +++++++++++++
