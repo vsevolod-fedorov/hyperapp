@@ -1,0 +1,8 @@
+empty_record:
+  name: empty_record
+  uuid: 113d6ad1-9dd4-4675-b0c0-8395df123d6e
+  signature: 836726f70a5ddd2044e24652e1995bee23abb964a5071e1db7e742bfdad0f3ab
+outer_record:
+  name: outer_record
+  uuid: 2e0059ab-c434-413c-9f92-ac7d1e2c5896
+  signature: 0c8f9ca2c4aeade0657c64bcf0d6597be3cff179c2db65fade27eba6d26cec1d

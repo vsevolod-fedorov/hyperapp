@@ -1,0 +1,24 @@
+big:
+  name: big
+  uuid: 6c2dcb9e-530b-456a-a97c-ae699543b796
+  signature: 85c7ae301c2d71b315ac45e68388809ddddf75f30b84e7f0c34e056075b436e1
+complex:
+  name: complex
+  uuid: 2e9c1825-9717-4afb-bc18-54207d3bfc11
+  signature: 8fcd6ca5feb0a51c51e15558b93b573638d4e763e7ca0bb9382e6e4229e45bb1
+composite:
+  name: composite
+  uuid: 6197a232-c43c-4a63-94cb-25deb2b11582
+  signature: 5e5d09544e19d8f7007adbf7ef72d00f91394101e5d61f63f60213c401e52b76
+derived:
+  name: derived
+  uuid: 5cf52cec-30ca-4768-9f33-858ae2b8032c
+  signature: be700452981c1219fc1d703e74e37859fe94f216647c789e7ccae007753f351e
+simple:
+  name: simple
+  uuid: c198e4c3-043a-4b0f-a768-ac17047fb965
+  signature: a33e028cb0667c0a94d908cf43ae9a0fdf9ac16a068d28a61310625cd0b3b4e2
+too_complex:
+  name: too_complex
+  uuid: 695b61f7-7531-40cc-99e2-e11efe900ea4
+  signature: ad5afa9f1b102ee788d503ebf7a09fe27461f10d6586af1591b6990a68c37952

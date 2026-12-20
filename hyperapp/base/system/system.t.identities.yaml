@@ -1,0 +1,56 @@
+actor:
+  name: actor
+  uuid: f1a82353-782b-4a98-b038-148cc41272a0
+  signature: 162bcd4024a44e9a9538a26362e54898dac715e5e459f2f94c5706f2ce804592
+adapter_creg:
+  name: adapter_creg
+  uuid: 07819bdc-71d4-4f4e-852d-4ba35802b711
+  signature: 7254d3201b9e2a871f68a0e197c6c3c714a8b58ea2fb7d3ceb75213fa5834789
+config_creg:
+  name: config_creg
+  uuid: f9b31ca9-7624-4aab-a3a4-3b43360ec851
+  signature: 6527eb46fc3d0241e60d3838fc8d08ae4cc4a36624d3b5b8f098099878a87e6e
+data_item:
+  name: data_item
+  uuid: f7c035de-74e1-4cc9-838a-ab2c50d36163
+  signature: 3c3080c8bf0901590948a20aa46041bfd08a74849c280252e6d041cf7129d875
+data_item_list:
+  name: data_item_list
+  uuid: 6bece085-e163-405d-96ef-e637e75379da
+  signature: 42d148f1550bbab13d9b04a57bca36bd75f21b77bca3320ca60f77fe960e7317
+service_actor:
+  name: service_actor
+  uuid: d5235f9c-e8a6-4938-a0f9-9f27a87baf4d
+  signature: 8533abfd829c19cbdcda05b81246c325eff8877c432909a15b86e792f06d0ad9
+service_config:
+  name: service_config
+  uuid: 1eccff0b-03cf-4aa1-a2fe-530be7eaadea
+  signature: 1ec6b4922255d164ad7dd495d0e2297c62e2e8e82bae21665bcad404e5027318
+service_config_creg:
+  name: service_config_creg
+  uuid: 47f0195f-48d4-481a-a60e-aced7c3f9e95
+  signature: cb4a17e1d2a244487818255c628d72994819f2b40a518ecfe080447a05d767dc
+service_creg:
+  name: service_creg
+  uuid: 7164ee54-e42e-4fdc-8ac0-becab7e5bbc3
+  signature: 68f1eca2751278958fb7d43629843267956439861a5144e564657e744e18a4b8
+service_param:
+  name: service_param
+  uuid: d33fbfcd-ef4a-46a6-abe5-edfc5fe1c3d2
+  signature: 5117f4157c46d6dad63ca4bddf6d2e1f2a736dfc5a6a4dc68a7537b6806a0fea
+subsystem_factory:
+  name: subsystem_factory
+  uuid: f625f0a4-e8f5-43ee-8564-c72ebb44bcae
+  signature: 17e650b06503376ce359ef751be04a4294c07b4acb500300fedb5783db045cc5
+system_config:
+  name: system_config
+  uuid: 94e154e8-509c-496f-8205-9ea2eef0a585
+  signature: 965ffdbc050595ba37fe3b7fb96a7304a31906b3d0446ed80bea68fc89191016
+typed_item:
+  name: typed_item
+  uuid: 3bd2b64b-8366-46bb-b3aa-63e3baee535f
+  signature: e639c6c68da83b7f1a1206ebb78d4207bdc16d987521962283742ebbaf5b9c3f
+typed_item_list:
+  name: typed_item_list
+  uuid: cf94c321-c110-4233-ac1d-4644048ec7a6
+  signature: 767834d06285c4978e48c723783cf1b2dd8563d4655012300a7f43aa318890c2

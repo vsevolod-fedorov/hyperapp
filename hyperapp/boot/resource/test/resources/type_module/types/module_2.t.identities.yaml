@@ -1,0 +1,16 @@
+empty_record_2:
+  name: empty_record_2
+  uuid: 3504bc02-f4d8-47a2-af2d-309bc8cfee26
+  signature: b78cdcf355ee878be9fbaf1fe16ab8469d5e081a5f998e5660ac1b2cea4359d0
+record_3:
+  name: record_3
+  uuid: 4a79079e-7d2c-407d-824f-04874c14657a
+  signature: 6e0fa45909e943affea050764971bb3ece7778ffff29831bcfa47a0dce3a58cf
+record_with_opt_ref:
+  name: record_with_opt_ref
+  uuid: ee38d08c-4793-4581-bd00-de91f5406a0c
+  signature: 3331d2a3c16cf0f9d16825155b3e5dee3f88c95cb42f405af3e0b34cb003f18f
+record_with_ref:
+  name: record_with_ref
+  uuid: 70b1c394-e403-4246-b07e-77f10a99c861
+  signature: 5448dcfca0d88b4f67f64972c01d8fefc17c8f854f382ae98ce68af0add635ec

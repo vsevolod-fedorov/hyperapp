@@ -1,0 +1,12 @@
+empty_exception:
+  name: empty_exception
+  uuid: aa15bcb0-c6ba-4196-aeea-adf88480bb01
+  signature: aa82a1077ce6beb4396b3614f00d39def1cd92e6e8f8fa7dd4e2bc3316b19fd4
+exception_1:
+  name: exception_1
+  uuid: 8320f7fb-f447-49f3-9ac5-bb98c94b71c2
+  signature: f2d09cf6319c14c76fda222dc4aa81e490f1fcde3e96342a9e23fa9057b9e0cc
+exception_2:
+  name: exception_2
+  uuid: c207326a-f8ec-411a-9bbe-c18834e08f56
+  signature: d2dce9bb04673f9280e196b7aa834c9b56495fecd12627612cacf4de4af132a1

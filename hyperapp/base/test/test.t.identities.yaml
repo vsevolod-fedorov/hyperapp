@@ -1,0 +1,32 @@
+big:
+  name: big
+  uuid: 4680ac7f-bac0-413b-9d89-97e6b8a23aa8
+  signature: 85c7ae301c2d71b315ac45e68388809ddddf75f30b84e7f0c34e056075b436e1
+complex_1:
+  name: complex_1
+  uuid: cd54286b-1579-435d-bcd9-7c29e103f307
+  signature: b071da996c4d123097b0433cd8231e831484022cb70dc75b5da970ba11e8b069
+complex_2:
+  name: complex_2
+  uuid: a0237d41-7bcb-43bb-918a-a91e4439c0bc
+  signature: c1c6167ffa8e6277916479b3603a6902b51eff52ec0aabd1d8f31ec8930a6fc8
+derived:
+  name: derived
+  uuid: 86c138ba-2f74-4944-8efb-80fc369e9827
+  signature: de19b411366130ea286faa8b4da3c73d65d1ed402b7822576d44bf241c0d3a06
+empty:
+  name: empty
+  uuid: f9a2579d-c421-4368-9d0a-177cb8ee7b54
+  signature: 9340cc913527d81a018aac4c91e28f0332e401e6f339aa04b61e88d760a8c26b
+rec_list:
+  name: rec_list
+  uuid: c69277c5-64a8-40f7-92dc-c6e64f8e3f01
+  signature: b871055d3bc1daa7816a221f13897db45dd5f989fcdc5e7ff1d3a2be91c8f937
+ref_list:
+  name: ref_list
+  uuid: 4ddc58e2-89fd-41e6-bdff-f966be04f1c0
+  signature: 73bd795440ad6e3dc91de31ec1be91b3a4035f60bd47b636a54919e70a3d4ae8
+simple:
+  name: simple
+  uuid: cad4bf99-efcd-478b-9b39-4ca1e829b5fd
+  signature: a33e028cb0667c0a94d908cf43ae9a0fdf9ac16a068d28a61310625cd0b3b4e2

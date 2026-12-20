@@ -1,0 +1,20 @@
+failed_result:
+  name: failed_result
+  uuid: aaba556e-ed4e-4086-92fe-95357dc6205f
+  signature: 50b6bbaffead9c5ec3118544bcd1058c4666879b4ee161630ebaffafe0c900bf
+import_job:
+  name: import_job
+  uuid: cfc19947-4c4e-4b86-8f96-67867b77f52f
+  signature: 9500c68faf8cada3a70e25e91b12be4415b8bf669cff3e7f4452ed62acb94021
+incomplete_result:
+  name: incomplete_result
+  uuid: a7b41bee-d47c-42b9-875c-6d26f165d90d
+  signature: 4d872faf0f442486c10cc56dac3fbf1932eea37c4158d405614ee032b8b1468c
+internal_error_result:
+  name: internal_error_result
+  uuid: 9e55c092-4543-4f50-bf15-5ac33e849726
+  signature: a11b923c1d704881e5307b00019f62dce682c2488d3c04cfd4783d07be91b8f5
+succeeded_result:
+  name: succeeded_result
+  uuid: c988c360-03cf-4d3c-9afb-13f64e2b7927
+  signature: 3861c08a90dcdd9adfd28e9bd812fa8c44b25e34a9ee212bcfd8060d8b21fe10

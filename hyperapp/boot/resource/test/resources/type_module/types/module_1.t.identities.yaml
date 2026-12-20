@@ -1,0 +1,12 @@
+empty_record_1:
+  name: empty_record_1
+  uuid: f118030b-1cee-45c0-85ff-e49171a33861
+  signature: 20f7008b6c1e60cdadd9d3d81a84c5db4a0304caf33dedc09782001b29c969d8
+record_1:
+  name: record_1
+  uuid: b8b970a2-2d72-4bbd-be30-88020dbb47b0
+  signature: da9e61f1c035b31ae26c8d7e985d82db1375fa53f4ddcf559f6fd6409f34f21b
+record_2:
+  name: record_2
+  uuid: 583630de-d703-4506-a9df-cc67dadf57f3
+  signature: 46563c98d5d2a08ddea895b6c900941540089072398174503bed0c364657f485

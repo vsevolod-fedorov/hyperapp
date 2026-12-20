@@ -1,0 +1,8 @@
+import_cfg_item:
+  name: import_cfg_item
+  uuid: a388637d-f88d-4715-8547-0b13fe6e1e71
+  signature: 28b8e5a0011ec8be001d3a4349b37b4ef86d24ae706c0a29fef48c2deeba6b45
+import_recorder:
+  name: import_recorder
+  uuid: c492afa7-7305-4bac-8009-5740bc66eb71
+  signature: 859def52a5f27a8c8eb2609f008555518937d9a1c08fe1f557e266401adbf476

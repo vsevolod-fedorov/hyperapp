@@ -1,0 +1,8 @@
+inner_record:
+  name: inner_record
+  uuid: 3dfb02e1-0a8d-463c-aca0-57e7cf0f89a9
+  signature: d58dadcdf511e4c8efe6ecd9e7b558037232064a46ed85807dfbc574f2967c91
+outer_record:
+  name: outer_record
+  uuid: 8f2fc0b9-eba9-48cf-b316-d3050e8df286
+  signature: 1a202b834ef055dbd0e79ca0b775193b92d446e2e86800f599e65f6cb61def99

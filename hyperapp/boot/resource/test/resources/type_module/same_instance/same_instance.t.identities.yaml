@@ -1,0 +1,20 @@
+based_container:
+  name: based_container
+  uuid: e8f78951-b2aa-4f50-aafa-9a8e699de143
+  signature: b7e3a76c65acabb9f01681610cf74de5873f06a64601a6b7139fb5c20413a1ed
+container:
+  name: container
+  uuid: a3da6450-4701-44d0-ab60-09d8f12664d3
+  signature: 8104d1808d81e2ed5b9cf5fd0af0f7bdcabbe99888104a4749bfd2e4db1e5f1a
+element:
+  name: element
+  uuid: a5aeb40a-2aad-4150-8afb-3435f536831e
+  signature: 8a693c2427bc18bc0422e774f19dc4c4cca11bb45bc0650e9c3cdeeb32a8d150
+list_container:
+  name: list_container
+  uuid: 802cbc79-6074-49ea-9c6a-ecd2e0bde930
+  signature: c6df73213da869b13d6867cec97a7c4e0023af5b48eacc76d440b2e85d4e2ef4
+opt_container:
+  name: opt_container
+  uuid: 413c508d-7a95-4033-8f54-d1f9f01f912d
+  signature: d472848298ce4cfcf76d7ff477fc7b85bc0e374864f0a79f2c042f8a997b9488
