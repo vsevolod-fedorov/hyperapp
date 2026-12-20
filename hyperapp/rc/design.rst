@@ -50,11 +50,12 @@ and the resource or file using the referrer's project alias. Allowing such refer
 require resolving them against the current compilation.
 
 The ``.t`` suffix of a resource location is reserved for type modules: ``palette.types``
-defines ``palette.t``. RC rejects ``*.t.dyn.py`` and ``*.t.resources.yaml`` during module
+defines ``palette.t``. RC currently rejects ``*.t.dyn.py`` and ``*.t.resources.yaml`` during module
 discovery, before filtering previous output or starting workers. The ordinary resource loader
 also rejects ``*.t.resources.yaml`` before reading definitions. This applies to hand-written
 and generated files, even without a corresponding ``.types`` file. Only the final suffix
 matters: ``palette.t.preview.dyn.py`` is valid (``type_import_projects``).
+`Type module compilation`_ will admit marked type output at this location.
 
 Each project decides the roles of its own modules. Only its own tests can contribute to its compiled
 resources; another project's tests consume the result (see `Tested modules`_).
@@ -155,12 +156,13 @@ can move between directories or be copied to another project and still match the
 Neither the current location nor the contents of the declaration distinguish these cases.
 
 **One UUID denotes one immutable declaration.** This includes the kind (record or
-exception), module name (file stem), type name, base, and ordered field names and types.
-Developers must keep these intact. No rename, field edit or change of ancestry is
+exception), declared type name, base, and ordered field names and types.
+Developers must keep these intact. No type rename, field edit or change of ancestry is
 permitted under an existing UUID. Declare a new type with a new UUID instead.
-Services follow the same rule. Directory and project names, import aliases and YAML
-reference spellings are not part of the declaration. No pre-UUID wire compatibility
-is required.
+Services follow the same rule. A module locates a declaration; it is not part of
+the type. Moving a type to a differently named file with its identity entry is
+valid. Keep project, directory, module and alias names in resource lookup and
+diagnostics only. No pre-UUID wire compatibility is required.
 
 Reject a mismatch as soon as it is known, even if neither type is used or registered.
 RC must identify a detected rename as an error, never silently allocate a replacement.
@@ -222,19 +224,45 @@ Runtime types and values
   records. A name suffix alone will no longer distinguish the two. Reuse the derivation
   for nested records and bases; these are not additional source declarations.
 
+Python class names
+~~~~~~~~~~~~~~~~~~
+
+``TRecord`` and ``TException`` carry the declared name and UUID instead of a
+module name and type name. A value's ``_t`` identifies the type. The Python
+class implementing that value has a different lifetime: two boots in the same
+interpreter can construct separate classes for the same UUID.
+
+Give both classes the same stable ``__name__``. Append the first
+four lowercase hex digits of SHA-256 over the UUID's 16 bytes to the declared
+name. For example, ``widget`` with UUID ``8fae8637-15f8-4c7a-9532-6404f3af928b``
+becomes ``widget_07c3``. Use the same short label in ordinary instance
+representations, preserving special formats such as ``TRef``. Use reserved
+protocol symbols for builtins and the projection's own identity for a YAML
+definition type. No counters, Python ``hash()`` or ``_used_type_names`` table.
+
+A short label can collide. Give ``__qualname__`` the full UUID in hex after
+the declared name so distinct declared types always have distinct qualified
+names. Never change a label based on which type loaded first. Show the full
+UUID in conflict diagnostics. Neither Python name participates in equality,
+dispatch, fingerprints, serialization, resource naming or output ordering.
+Reuse one class per type object, including on concurrent first use, without
+sharing type objects between boots.
+
 Serialization and caches
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Add a required ``type_id`` to ``record_mt`` and ``exception_mt``. A canonical UUID string
-uses the existing string coders. Validate at source and animation boundaries. The UUID
+Replace ``module_name`` with required ``uuid`` in ``record_mt`` and ``exception_mt``.
+Both descriptions contain ``uuid``, ``name``, ``base`` and ``fields``. A canonical
+UUID string uses the existing string coders. Validate at source and animation boundaries. The UUID
 travels in the type description, once per description, not in every instance. CDR encodes
 the fields in order; ``make_capsule`` includes the type ref, and ``make_ref`` hashes the
 whole capsule. The bundler must send the descriptions needed to decode a value in a
 fresh boot, without access to sidecars. Keep the existing ref algorithm.
 
-Keep names in the serialized description. An unchanged copy or directory move
-preserves the type description and its ref, given the same encoding. A rename
-under the original UUID must fail before there can be two valid descriptions.
+Keep the declared type name in the serialized description. An unchanged copy,
+directory move or module rename preserves the description and its ref, given
+the same encoding. A type rename under the original UUID must fail before
+there can be two valid descriptions.
 This removes the need to transport display names separately.
 
 * Dispatch and service instance reuse use semantic equality. ``setup_system`` must still
@@ -256,23 +284,29 @@ Source identities
 
 Keep a version-controlled sidecar per compiled module declaring types, keyed by local type resource
 key. A UUID alone detects conflicts between two available declarations but cannot
-detect an in-place edit after the original disappears. The allocation tool must
-also record a fingerprint of the declaration. Keep the original names for explicit
+detect an in-place edit after the original disappears. RC must also record a
+fingerprint of the declaration. Keep the original type name for explicit
 rename diagnostics. For example, ``widget.identities.yaml`` could contain
 (fingerprint abbreviated)::
 
   widget.service.t:
     uuid: 8fae8637-15f8-4c7a-9532-6404f3af928b
-    module: widget
     name: widget
     signature: "..."
 
-Fingerprint the kind, names, base and ordered fields using resolved type IDs and structural
+Fingerprint the kind, type name, base and ordered fields using resolved type IDs and structural
 wrappers. Use a fixed canonical encoding independent of source spelling, formatting,
-paths and Python hashes. Compare names directly for rename diagnostics. Never update
-this baseline to match an edited declaration. No local check can recover history
-if both the declaration and its baseline are replaced. The UUID contract remains
+paths, module names and Python hashes. Compare type names directly for rename
+diagnostics. Never update this baseline to match an edited declaration. No local
+check can recover history if both the declaration and its baseline are replaced.
+The UUID contract remains
 the developer's responsibility.
+
+Proposed fingerprint format: lowercase SHA-256 hex of compact UTF-8 JSON
+``[kind, name, base, [[field, type], ...]]`` without ASCII escaping. Use
+``record`` or ``exception`` for the kind, null for no base and tagged pairs
+``["uuid", id]``, ``["builtin", symbol]``, ``["list", type]`` or
+``["optional", type]`` for resolved types. Field order matters.
 
 The keys locate the entries, not the types' runtime identities. RC uses this sidecar for
 ``widget.dyn.py``. ``widget.types`` defines a separate module ``widget.t``, so its
@@ -305,27 +339,23 @@ reference map. Check conflicting declarations across all inputs. Without a
 historical baseline a lone edited manual definition cannot be distinguished
 from its original; preserving the contract there is the author's responsibility.
 
-Proposed workflow:
+Allocation during compilation:
 
-* Normal RC builds only read sidecars. A separate check lists missing,
-  unused and orphaned entries together with file, local key and suggested repair.
-  Reject malformed mappings, repeated keys before YAML can collapse them, invalid
-  UUIDs and conflicting declarations. Reject a changed name or signature against
-  the sidecar even on a clean build with no other copy. Reject conflicting copies
-  even when each matches its own sidecar.
-* An explicit allocation command assigns random UUIDs once to confirmed new keys.
-  Show the proposed changes before writing; preserve existing IDs, validate the whole
-  plan first, replace each changed file atomically and make a second run a no-op.
-  If a name change also changes the lookup key, report the missing and unused entries
-  together. Do not guess which declarations correspond from shape, silently prune
-  unused keys or reuse a retired key for a new declaration.
-  Support transferring, sharing and forking a single entry. A deleted sidecar with
-  no surviving evidence of the original needs recovery from version control.
-* Inventory static inputs in RC without booting the projects being repaired.
-  Discover generated keys separately on the RC
-  master from accepted constructors after classification, including shared child types.
-  Missing static IDs must be repaired first. Incomplete discovery cannot establish
-  that an entry is unused. Do not require unrelated failing projects to succeed.
+* Treat a missing sidecar, entry or UUID for a compiled declaration as a new
+  declaration by default. RC allocates a fresh random UUID once. Assign IDs
+  before fingerprinting references between new types. Preserve existing IDs
+  and fingerprints. A malformed UUID is not a missing UUID.
+* Check the available evidence first. Reject conflicting declarations, changed
+  names or signatures, malformed mappings and repeated keys. Report a suspected
+  rename or ambiguous move with both missing and unused entries. Never infer
+  identity from shape, silently prune an entry or refresh a fingerprint.
+  Without surviving evidence, forgetting a sidecar gives a new identity.
+* Resolve static declarations before workers. Discover generated declarations
+  on the master from accepted constructors, including shared children. Incomplete
+  discovery cannot establish that an entry is unused. Reuse an allocation on
+  retries. Return changed sidecars separately from generated resource files for
+  in-memory callers. Validate before writing; persist sidecars atomically per
+  file before publishing dependent YAML. A second build changes no IDs or bytes.
 
 Generated identities
 ~~~~~~~~~~~~~~~~~~~~
@@ -354,8 +384,8 @@ compilation, even when output is missing or stale. Python modules still referenc
 their Python source files.
 
 ``palette.types`` plus ``palette.t.identities.yaml`` produces
-``palette.t.resources.yaml``. Keep ``palette.t:color`` references and the module
-name ``palette`` (strip the logical ``.t`` suffix when restoring the name). Admit
+``palette.t.resources.yaml``. Keep ``palette.t:color`` references. The loader
+reads the UUID from the definition and never derives a type attribute from the file stem. Admit
 generated type YAML at this reserved location; keep rejecting manual ``*.t.resources.yaml``
 and all ``*.t.dyn.py``. A sibling ``palette.dyn.py`` still owns ``palette.resources.yaml``.
 
@@ -377,7 +407,11 @@ jobs it resolves current type sources together with manual definitions, includin
 forward and mixed imports. Manual references to compiled type modules use these
 current definitions. This does not allow references to generated dyn resources.
 Preserve nearest-module resolution, aliases and re-exported names; a reference to
-an imported type must not introduce another declaration. Represent exceptions,
+an imported type must not introduce another declaration. For example, importing
+``path`` in ``job/import.types`` also exposes ``job/import.t:path``. Proposed:
+write these names in an ``aliases`` mapping alongside ``definitions`` in type
+YAML, e.g. ``path: :path.t:path``. Resolve each target using ordinary resource
+reference rules. Reject collisions with local definitions. Represent exceptions,
 bases, ordered fields, list and optional expressions in reloadable YAML. Include
 type-only projects and apply publication checks to the actual emitted references.
 
@@ -386,8 +420,14 @@ tests. This permits explicit regeneration even while a bootstrap project's tests
 depend on features still under development. The normal full build still checks
 the whole project.
 
-**Bootstrap:** check in RC's generated ``*.t.resources.yaml`` for ``base`` and
-``rc`` so a fresh checkout can start RC. When changing these type sources,
+**Bootstrap:** prepare the first ``*.t.resources.yaml`` by hand for every
+``.types`` module in ``base`` and ``rc`` before starting the UUID-aware compiler.
+Use the generated header so RC owns subsequent regeneration. Supply matching
+sidecars up front: otherwise the first compile would allocate different UUIDs.
+Also add inline UUIDs to all existing handwritten type definitions. Check in
+these resources with the loader switch so a fresh checkout can start RC.
+Verify that RC reproduces the initial types from source without reading the
+seed YAML as workspace input. When changing these type sources,
 explicitly regenerate and commit the matching output with them. Boot reads
 the checked-in resources; compiling the workspace ignores those same files and
 rebuilds them from source. If the running compiler's resources are missing or
@@ -803,8 +843,9 @@ error; other files can name it independently. This lets a constructor name an in
 newly generated type without installing a type-specific actor in a shared naming registry.
 
 RC's generated ``record_mt`` roots currently represent service types, named ``<name>.service.t``
-by ``service_constructor.dyn.py``. The standard record resource format supplies ``module_name`` from the
-file stem on load, so constructors use the provider's module name. Base and field type references
+by ``service_constructor.dyn.py``. Today the loader supplies ``module_name`` from the
+file stem, so constructors use the provider's module name. `Generated identities`_
+will replace that convention with the UUID from the sidecar. Base and field type references
 round-trip through the normal resolver (``boot/resource/test/test_record_mt_resource_type.py``).
 The loader registers definitions before resolving their types, so alphabetical output can put
 a service before its own type (``boot/resource/test/test_resource_module_loader.py``).
