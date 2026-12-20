@@ -892,16 +892,19 @@ Keep the following questions separate:
   conflicts have already failed before provider selection. Retain the selected
   qualified names for diagnostics even when the runtime keys compare equal.
 
-**Open: who may replace an implementation of an unchanged type?** This concerns
-different actors, not different names, bases or fields. Proposed: reject duplicate registration
-of one definition within a layer. A later layer explicitly referencing that same
-definition can replace its actor. If two locations carry an intentional copy and
-each registers its own implementation, there is only one runtime slot. Diagnose
-the competing registrations when composing them, naming both definitions and layers.
-To override, register against the original definition instead of another copy.
-Merely loading copies is valid. Last-layer-wins for every equal key is simpler and
-matches raw dictionary updates, but would silently accept an accidentally copied ID.
-This is RC policy; a raw ``setup_system`` call has no source provenance.
+**Registration precedence follows the validated service type.** Within one
+configuration layer, reject a second registration for the same type, even through
+another alias or an identical copy. Report both registrations. Across layers,
+the last registration for that type wins, as in ``TypedDictConfigCtl``. Apply
+layer order before grouping by visible name; discovery order has no effect.
+
+For example, ``base`` registers filesystem storage and ``custom`` registers
+database storage. If ``custom`` references the original type or defines an
+identical copy with the same UUID, applying ``base`` then ``custom`` selects
+the database for both. Reversing the layers selects the filesystem for both.
+If ``custom`` uses a fresh UUID, both implementations remain available by type
+in either order and the bare name ``storage`` is ambiguous. A conflicting
+declaration under the original UUID is always an error, never an override.
 
 Services and configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

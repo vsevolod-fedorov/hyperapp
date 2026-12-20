@@ -215,7 +215,7 @@ Review the type and wire contract separately from provider selection.
 S5a — Service provider targets
 ++++++++++++++++++++++++++++++
 
-Confirm the `layer and override rules <design.rst#service-provider-targets-planned>`_
+Apply the `layer and override rules <design.rst#service-provider-targets-planned>`_
 after I6. Keep graph readiness separate from publishing project output. Do not
 replay the old index or make a second pass that rediscovers the same providers.
 
@@ -228,8 +228,9 @@ Session P1 — Create targets during discovery
    the type and actor before animation. Register immediately resolved targets in
    the registering project, keyed by layer and selected definition, even without
    module targets. Verify equal registries with different relative names, aliases,
-   inactive layers, a bare unregistered type, duplicate entries and invalid type
-   columns that must not execute application code. Fail only the owning project
+   inactive layers and a bare unregistered type. Reject duplicate registrations
+   of one type in a layer through aliases or identical copies. Invalid type
+   columns must not execute application code. Fail only the owning project
    for invalid registrations; expose no partial layer.
 2. **Attach compiled targets at constructor acceptance.** Use one master operation
    for import and test results after classification and exclusion of test-module
@@ -244,10 +245,12 @@ Session P2 — Select and publish providers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. **Map consumer names to candidate targets.** Preserve target identity across
-   aliases, local versus imported visibility and non-transitive imports. Verify
-   missing and ambiguous names, independent registrations with the same name,
-   explicit replacements in either order and competing actors for identical
-   copies. Check that overriding ``pick_refs_cache`` leaves the original
+   aliases, local versus imported visibility and non-transitive imports. Merge
+   by validated type before name lookup. In both layer orders, verify the last
+   actor wins for a direct reference and for an identical copy, regardless of
+   discovery order. With a fresh UUID, verify both actors remain selectable by
+   type and the bare name is ambiguous. Also check missing names. Verify that
+   overriding ``pick_refs_cache`` leaves the original
    target and another consumer's selection intact. Compare each selected actor
    with the one invoked by the fresh runtime.
 2. **Publish the target-derived snapshot.** Keep manual availability independent
@@ -265,8 +268,9 @@ Generate project ``service_creg`` registrations. Specify who passes the generate
 Loading definitions alone does not activate a layer. Recheck S5a lookup without
 the in-memory registration, including manual/generated conflicts.
 S5a's ``test/service_runtime.py`` supplies that temporary layer. Check both layer
-orders and subsystem isolation. Use the actual runtime type key and preserve explicit
-manual overrides. Independently declared services must coexist even with identical
+orders and subsystem isolation. Use the actual runtime type key and preserve
+last-layer precedence for identical copies as well as direct references.
+Independently declared services must coexist even with identical
 names and fields. Generate registrations from the resolved S5a service targets
 using the same actor selection as provider lookup.
 
