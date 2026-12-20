@@ -4,7 +4,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
 the remaining work and gives acceptance criteria. **Next: implement persistent type
-identity before service provider discovery.**
+identity, then implement S5a service provider targets before S5b.**
 
 Completed foundation
 ++++++++++++++++++++
@@ -81,15 +81,27 @@ Add a ``service_identity`` workspace as the end-to-end check. Implement in depen
    declared ``widget`` types in one system. Each instance must select its own actor
    in both layer orders. Check moves, cross-project copies, fresh IDs and changed fields.
 
-S5a — Provider discovery
-++++++++++++++++++++++++
+S5a — Service provider targets
+++++++++++++++++++++++++++++++
 
-Index manual and compiled providers. Define which manual configuration layers
-are active, including files without module targets. Use their actual registrations;
-do not require hand-written probe configurations. Verify local and imported name
-visibility, missing and duplicate manual providers, ambiguity and intentional overrides.
-Keep source attribution separate from runtime equality. Specify how to diagnose
-competing registrations for intentional copies of one type.
+Register service targets in the owning project during graph construction and
+discovery so jobs can eventually depend on them. Define the active manual layers.
+A valid manual registration resolves immediately, even when its configuration
+file has no module target. For a compiled service, create the target when its
+constructor is accepted. Depend on its ``CompiledModuleTarget`` so a failed
+module cannot supply a usable service.
+
+For each consumer project, map visible names to candidate targets. Keep the
+definition Path and key separate from the runtime type and the layer selecting
+the actor. A local override must not mutate the imported target. Derive the
+published provider snapshot from the targets, respecting project output checks.
+Target readiness must not depend on writing the project's files.
+
+Verify target identity across aliases and repeated discoveries, immediate manual
+resolution, compiled target dependencies and failure propagation. Check missing
+and ambiguous bare names, duplicate manual registrations, independent typed
+registrations and explicit overrides. Specify how to diagnose competing
+registrations for intentional copies of one type.
 
 S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
@@ -101,7 +113,8 @@ the in-memory registration, including manual/generated conflicts.
 S5a's ``test/service_runtime.py`` supplies that temporary layer. Check both layer
 orders and subsystem isolation. Use the actual runtime type key and preserve explicit
 manual overrides. Independently declared services must coexist even with identical
-names and fields.
+names and fields. Generate registrations from the resolved S5a service targets
+using the same actor selection as provider lookup.
 
 Choose a compiler-owned location and reserve it before loading inputs, even on a
 clean build. Apply the same manual-reference and stale-output rules as for module
@@ -138,8 +151,9 @@ automatic discovery and test injection follow in S6b and S6c.
 S6b — Provider dependencies and readiness
 +++++++++++++++++++++++++++++++++++++++++
 
-Represent provider availability, known constructors and complete resources only
-where callers need distinct readiness conditions. A local tested module can supply
+Resolve application requirements to the S5a service targets so dependent jobs
+can wait for them. Distinguish provider availability, known constructors and complete
+resources only where callers need different readiness conditions. A local tested module can supply
 a recorded probe without waiting for its own tests. Services needing no test must
 still complete. The project first-import barrier decides module roles; it does not
 prove that all providers are known. Define which outstanding imports and retries can
