@@ -146,17 +146,106 @@ Types used only in functions are found when the owner's tests call them (``type_
 A module with no local tests gets only the types it uses at import time.
 
 Persistent type identity (planned)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+++++++++++++++++++++++++++++++++++
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
 can move to a renamed module or be copied to another project and still match the original.
 Neither the current location nor the contents of the declaration distinguish these cases.
 
-Give each independent declaration a permanent UUID. Equality requires the same type kind,
-UUID and structure, including the types of the ordered fields. Keeping the UUID but changing
-the structure does not make the versions interchangeable. Module and type names serve lookup
-and display. A service type follows the same rule as any other record.
+Give each independent record or exception declaration a permanent UUID. Equality requires
+the same kind, UUID and structure. Keeping the UUID but changing the fields does not make
+the versions interchangeable. Module and type names serve lookup and display. A service
+type follows the same rule as any other record. There is no pre-UUID wire compatibility
+requirement. The following design is proposed; the open choices are listed below.
+
+Why the runtime must change
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``ServiceConstructor.service_type`` currently uses the last module component and function
+name. Two projects' ``widget.dyn.py`` files can therefore produce the **same** empty
+``record_mt``. ``TypedDictConfigCtl`` in ``base/system/config.dyn.py`` assigns by animated
+type; the later actor wins. The service cache also sees equal instances. The original
+``a43955d5b`` test ``test_service_identity`` demonstrates this in a fresh interpreter:
+left then right gives right for both requests, and reversing the layers gives left for
+both. Use that test as a counterexample. An RC diagnostic cannot make both actors usable.
+
+Qualifying by project and full path would break moves. Deriving an ID from the fields
+would merge independent definitions and change identity on edits. A project-wide name
+table would need extra disambiguation even within one project. Neither a globally unique
+name nor a central allocation service should be necessary.
+
+Runtime types and values
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+* Use the same immutable comparison key for equality and hashing: kind, UUID, base type
+  (or none), and the ordered pairs of declared field names and types. Compare the base
+  and field types recursively by equality, never by their content refs. Two different
+  empty bases give different ancestry even when the flattened fields match. Keep the
+  flattened mapping for construction and codecs; freeze a copy rather than hashing a
+  mapping the caller can still change. Keep sorting independent of comparing arbitrary
+  Python type objects or ``None`` to a base. Python hashes are never persistent IDs.
+* Today ``TRecord`` compares module, name and flattened fields; ``TException`` omits
+  the module. Both walk the base chain by object identity. Instead compare each ancestor
+  by type equality. Keep exact-type tests (``is_record`` and expected capsule types)
+  distinct from accepting subclasses. Record tuples include ``_t`` and exception values
+  compare their ``_t`` and fields, so equal values of renamed types can be dictionary
+  keys without making two independent zero-field values equal.
+* Keep primitives and the built-in protocol vocabulary fixed. ``TList`` and ``TOptional``
+  are structural over their operand, even when given a local alias. No ID for an import,
+  alias, field, instance or container expression. A fresh copy of an outer type need
+  not fork its referenced types.
+* Give Python-defined boot records (including ``TRef``, meta types and private definition
+  helpers) explicit reserved identities, distinct from user IDs. A tagged builtin key
+  with a fixed protocol symbol suffices; no UUID file or lookup by user-supplied module
+  name. Keep ``builtin_mt(name)`` and its pre-seeded phony self-reference: ``boot_services``
+  needs refs, meta types and coders before it can load any projects. Direct test-only
+  construction may use an explicit ephemeral identity, never an implicit name-based
+  fallback for a persistent type.
+* ``TypeToDefinitionMapper`` builds a second type for decoding YAML, replacing ref fields
+  with strings and appending ``_def``. Give this projection a separate, deterministic
+  identity derived from the source UUID and a fixed definition role, even for empty
+  records. A name suffix alone will no longer distinguish the two. Reuse the derivation
+  for nested records and bases; these are not additional source declarations.
+
+Serialization and caches
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Add a required ``type_id`` to ``record_mt`` and ``exception_mt``. A canonical UUID string
+uses the existing string coders. Validate at source and animation boundaries. The UUID
+travels in the type description, once per description, not in every instance. CDR encodes
+the fields in order; ``make_capsule`` includes the type ref, and ``make_ref`` hashes the
+whole capsule. The bundler must send the descriptions needed to decode a value in a
+fresh boot, without access to sidecars. Keep the existing ref algorithm.
+
+**Open: must re-encoding after a rename yield the same ref?** Proposed: retain names in
+the wire description. An old UUID-bearing ``orders.Invoice(42)`` still decodes, validates
+and dispatches as ``billing.Bill(42)``. The original ref still addresses its original
+capsule. Saving the renamed value may produce a different ref, including when a nested
+type is renamed. A dictionary keyed by value can find the old entry; one keyed by ref
+cannot assume that. Stable refs would require moving display names out of the hashed
+graph, including base and field descriptions, and supplying names separately to workers,
+the resource namer and diagnostics. Do not ignore bytes when computing a content ref.
+
+With names retained, distinguish three uses of a type:
+
+* Dispatch and service instance reuse use semantic equality. ``setup_system`` must still
+  isolate each subsystem. Do not change the generic service cache to Python identity.
+* Reverse conversion must recover the particular wire description. ``CachedCodeRegistry``
+  currently indexes hashable actors by equality. In ``PyObjRegistry`` remember the
+  exact animated type object, including list and optional wrappers, and retain it for
+  the lifetime of that reverse entry. Do not silently substitute an equal actor from
+  another boot. Keep forward reuse of an identical meta piece. Keep CDR decoders tied
+  to the actual type they construct, even when another boot has an equal type.
+* ``Mosaic`` currently checks ``(piece, type(piece))`` before considering an explicit
+  type. Cache by the selected wire type as well as value; use the same key on put and
+  capsule registration. Handle the phony bootstrap entry without recursively asking for
+  its type ref. Empty lists are the simplest counterexample. Check expected types on
+  cache hits as well as decode. Ref traversal can reuse a picker for equal structures;
+  equality alone cannot choose the spelling or origin of a resource reference.
+
+Source identities
+~~~~~~~~~~~~~~~~~
 
 Keep a version-controlled sidecar per resource module, a flat mapping from local type resource
 key to UUID. For example, ``widget.identities.yaml`` can contain::
@@ -175,6 +264,57 @@ Move or copy the sidecar with the module to preserve identity. For a single decl
 transfer its entry, changing the local key if necessary. Allocate a fresh ID for an independent
 copy. Sidecars are source inputs: deleting generated resources must never delete or regenerate
 them. A missing entry alone cannot distinguish a new declaration from a forgotten move.
+
+Use the workspace file tree, including in-memory trees. ``TypeModuleLoader`` should
+request IDs only for ``RecordMtGenerator`` declarations (records and exceptions),
+before mapping names to refs. For resource YAML, carry the local key through
+``_Context.from_name_tuple``; it currently drops it. ``RecordMtResourceType.resolve``
+needs that key, not ``value.name`` or a guessed suffix. Identify declarations by the
+resolved meta type. Keep forward resolution and ``LoadedDefinition.references`` intact.
+Manual YAML has a dedicated record codec today; exceptions are declared in ``.types``.
+Do not silently treat an unsupported YAML exception definition as a record.
+
+Proposed workflow:
+
+* Normal boot and compilation only read identities. A separate check lists missing,
+  unused and orphaned entries together with file, local key and suggested repair.
+  Reject malformed mappings, repeated keys before YAML can collapse them, invalid
+  UUIDs and conflicting declarations. Report shared UUIDs with their locations for
+  review; intentional copies are legal. Different schemas under one ID remain unequal.
+* An explicit allocation command assigns random UUIDs once to confirmed new keys.
+  Show the proposed changes before writing; preserve existing IDs, validate the whole
+  plan first, replace each changed file atomically and make a second run a no-op.
+  Require a decision on possible moves before bulk allocation. Never infer a rename
+  from shape, silently prune unused keys or reuse a retired key for a new declaration.
+  Support transferring, sharing and forking a single entry. A deleted sidecar with
+  no surviving evidence of the original needs recovery from version control.
+* Inventory static inputs without booting the projects being repaired. The existing
+  parser needs only ``boot_services``. Discover generated keys separately on the RC
+  master from accepted constructors after classification, including shared child types.
+  Missing static IDs must be repaired first. Incomplete discovery cannot establish
+  that an entry is unused. Do not require unrelated failing projects to succeed.
+
+Generated identities
+~~~~~~~~~~~~~~~~~~~~
+
+The worker still declares ``service:<name>``. The master looks up ``<name>.service.t``
+at the provider Path **before** building the type, its instance or any refs. Derive
+the key once, shared by discovery and naming. Waiting for the dumper is too late:
+the instance already needs an animated type. Pass a per-compilation lookup to the
+constructor's resource construction, not a mutable allocator to markers. A shared
+child such as ``common.service.t`` in ``multiple_roots`` needs an entry even when no
+constructor returns it as an explicit root. Equal repeated requests for that declaration
+share the entry; a different definition claiming the same output key is still an error.
+
+**Open: where does runtime reload get a generated ID?** Proposed: emit the IDs of
+locally defined types in a ``type_ids`` mapping alongside ``definitions`` in generated
+YAML. Reuse the sidecar mapping format and validate against the actual placed pieces.
+The loader uses this snapshot for generated declarations and the adjacent sidecar for
+manual ones. RC reads only the source sidecar, never that snapshot. If the source ID
+changes from A to B and compilation fails, the retained file still declares A. This
+does not freeze imported resources. Reading the sidecar for both is simpler, but
+would reinterpret old output as B and require shipping the generated module's sidecar.
+Use one source per mode; no fallback to previous output or to a missing UUID.
 
 Boot services
 +++++++++++++

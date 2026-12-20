@@ -16,6 +16,19 @@ Bugs already marked with a TODO in the code are not listed here.
   A registration check on loaded entries cannot see a repeated identical YAML
   key. (Found 2026-12-17.)
 
+## boot
+
+- **Equal types can lose their original wire description.** Animate
+  `exception_mt('left', 'Error', None, ())`, then the same definition in `right`.
+  The two types compare equal but reject each other's instances. `actor_to_piece`
+  on the first now returns the second description because the reverse cache
+  uses equality for hashable actors. (Reproduced 2026-12-20.)
+
+- **Mosaic can return the wrong type for a cached value.** Put `()` with two
+  explicit list types with distinct record element types. Both puts return the
+  first ref. Also, `web.summon(mosaic.put(5), tString)` returns `5` despite the
+  expected type. (Reproduced 2026-12-20.)
+
 ## base
 
 - **The dynamic bundler tests still expect the old bundle API and type order.**
