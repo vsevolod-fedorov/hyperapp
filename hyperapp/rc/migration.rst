@@ -3,7 +3,8 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: enforce expected types (I2), then build the UUID-aware runtime loader first (I3).
+the remaining work and gives acceptance criteria. **Next: review I2, then build
+the UUID-aware runtime loader first (I3).
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -94,6 +95,8 @@ fixture parameter ``pick_refs`` in ``test_service``. No output is written.
 Session I2 — Prepare bootstrap YAML and typed caches
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+Completed on top of ``66e92c20a``. Three independent preparations:
+
 1. **Bootstrap YAML.** `The prepared tree <../../bootstrap/>`_ mirrors
    ``hyperapp/`` outside live resource roots. Use it for I3 and move the
    files to their corresponding paths only in I4c. The 17 production files
@@ -109,10 +112,10 @@ Session I2 — Prepare bootstrap YAML and typed caches
    separately and verifies both refs and decoded types after unbundling in a
    fresh registry. ``boot/test/test_mosaic.py`` checks bool/int separation and
    the phony builtin self-reference.
-3. **Enforce expected types on every read path.** Exercise ``decode_capsule``,
-   ``resolve_ref`` and ``summon_with_t`` with equal but distinct expected types
-   and wrong types, on cached and uncached reads. Remove the corresponding
-   ``known-bugs.md`` entries as the failures are covered.
+3. **Expected types.** ``boot/test/test_expected_type.py`` exercises
+   ``decode_capsule``, ``resolve_ref`` and ``summon_with_t`` with equal but
+   distinct types and mismatches, including a source outside the local cache.
+   The separate reverse-cache bug remains for I3.
 
 Session I3 — Build the UUID-aware runtime loader first
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

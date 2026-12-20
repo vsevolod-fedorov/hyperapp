@@ -24,9 +24,6 @@ Bugs already marked with a TODO in the code are not listed here.
   on the first now returns the second description because the reverse cache
   uses equality for hashable actors. (Reproduced 2026-12-20.)
 
-- **Cached reads ignore the expected type.** `web.summon(mosaic.put(5), tString)`
-  returns `5` despite the expected type. (Reproduced 2026-12-20.)
-
 ## base
 
 - **The dynamic bundler tests still expect the old bundle API and type order.**

@@ -19,7 +19,13 @@ DecodedCapsule = namedtuple('_DecodedCapsule', 'type_ref t value')
 class UnexpectedTypeError(RuntimeError):
 
     def __init__(self, expected_type, actual_type):
-        super().__init__("Capsule has unexpected type: expected is %r, actual is %r", expected_type, actual_type)
+        super().__init__(f"Capsule has unexpected type: expected {expected_type!r}, got {actual_type!r}")
+
+
+# The expectation names the exact wire type but may come from another boot.
+def check_expected_type(expected_type, actual_type):
+    if expected_type is not None and actual_type != expected_type:
+        raise UnexpectedTypeError(expected_type, actual_type)
 
 
 def hash_sha512(source_bytes):
@@ -48,7 +54,6 @@ def make_capsule(pyobj_creg, object, t=None):
 
 def decode_capsule(pyobj_creg, capsule, expected_type=None):
     t = pyobj_creg.invite(capsule.type_ref)
-    if expected_type and t is not expected_type:
-        raise UnexpectedTypeError(expected_type, t)
+    check_expected_type(expected_type, t)
     value = packet_coders.decode(capsule.encoding, capsule.encoded_object, t)
     return DecodedCapsule(capsule.type_ref, t, value)

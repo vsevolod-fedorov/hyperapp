@@ -150,11 +150,11 @@ A module with no local tests gets only the types it uses at import time.
 Persistent type identity
 ++++++++++++++++++++++++
 
-**I2 bootstrap and Mosaic:** handwritten declarations have inline UUIDs and ``.types``
+**Through I2:** handwritten declarations have inline UUIDs and ``.types``
 modules have matching identity sidecars. The first type YAML is staged in
 ``bootstrap/`` at the repository root. The current loader still reads
-``.types`` and ignores UUIDs. Typed Mosaic entries are in use; the UUID wire
-format, validation, allocation and emission are planned.
+``.types`` and ignores UUIDs. Typed Mosaic entries and expected-type checks
+are in use; the UUID wire format, validation, allocation and emission are planned.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -290,7 +290,12 @@ This removes the need to transport display names separately.
   ``base/test/test_bundler.py`` checks both orders through a fresh receiver.
   This still depends on type equality; the reverse-cache ambiguity for equal
   types with different descriptions awaits the UUID switch.
-* Check expected types on cache hits as well as decode.
+* ``Mosaic.resolve_ref`` checks the cached type. On a miss ``Web.summon_with_t``
+  pulls from its sources and uses ``decode_capsule``, which checks the type
+  before decoding. Both paths require exact type equality when an expectation
+  is supplied and raise ``UnexpectedTypeError`` on mismatch. The receiving
+  registry's type is used even when the caller supplied an equal object from
+  another boot (``boot/test/test_expected_type.py``).
 * Ref traversal can reuse a picker for equal structures; equality alone
   cannot choose the spelling or origin of a resource reference.
 

@@ -1,6 +1,6 @@
 import logging
 
-from hyperapp.boot.htypes.packet_coders import packet_coders
+from .ref import decode_capsule
 
 _log = logging.getLogger(__name__)
 
@@ -32,18 +32,10 @@ class Web:
 
     def summon_with_t(self, ref, expected_type=None):
         try:
-            rec = self._mosaic.resolve_ref(ref)
+            rec = self._mosaic.resolve_ref(ref, expected_type)
         except KeyError:
-            pass
-        else:
-            return (rec.value, rec.t)
-        capsule = self.pull(ref)
-        # Following code is actually dead.
-        t = self._pyobj_creg.invite(capsule.type_ref)
-        if expected_type:
-            assert t is expected_type, (t, expected_type)
-        value = packet_coders.decode(capsule.encoding, capsule.encoded_object, t)
-        return (value, t)
+            rec = decode_capsule(self._pyobj_creg, self.pull(ref), expected_type)
+        return (rec.value, rec.t)
 
     def summon_with_t_opt(self, ref, expected_type=None):
         if ref is None:

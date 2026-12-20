@@ -6,7 +6,7 @@ from collections import namedtuple
 
 from .htypes import capsule_t
 from .htypes.deduce_value_type import deduce_value_type_with_list
-from .ref import decode_capsule, make_capsule, make_ref
+from .ref import check_expected_type, decode_capsule, make_capsule, make_ref
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +101,8 @@ class Mosaic:
 
     def resolve_ref(self, ref, expected_type=None):
         try:
-            return self._ref_to_rec[ref]
+            rec = self._ref_to_rec[ref]
         except KeyError:
             raise KeyError(f"Unknown ref: {ref}")
+        check_expected_type(expected_type, rec.t)
+        return rec
