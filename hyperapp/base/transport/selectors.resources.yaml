@@ -18,6 +18,7 @@ definitions:
   selectors.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 27589317-b1cb-44e9-ae7f-4828f11ca38e
       name: selectors
       base: null
       fields: {}

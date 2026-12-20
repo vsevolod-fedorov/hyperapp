@@ -21,6 +21,7 @@ definitions:
   transport.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 4043c335-3d21-4069-8841-617f257f8de4
       name: transport
       base: null
       fields: {}

@@ -36,6 +36,7 @@ definitions:
   subprocess_workers_running.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 17295c66-5452-42b3-ba62-d6b537379b25
       name: subprocess_workers_running
       base: null
       fields: {}

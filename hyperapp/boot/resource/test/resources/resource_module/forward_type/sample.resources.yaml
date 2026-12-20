@@ -7,6 +7,7 @@ definitions:
   clock.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: c714360c-6f13-4215-b78c-a570d3fa5034
       name: clock
       base: null
       fields: {}

@@ -19,6 +19,7 @@ definitions:
   resource_name_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 7346ebe6-1038-4e49-a47f-5299f3a99896
       name: resource_name_creg
       base: null
       fields: {}
@@ -51,6 +52,7 @@ definitions:
   resource_namer.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: ac9071a2-3469-4fad-8357-ed2cb117157a
       name: resource_namer
       base: null
       fields: {}

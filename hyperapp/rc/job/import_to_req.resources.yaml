@@ -19,6 +19,7 @@ definitions:
   import_to_req.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 09cbc110-fa8b-4fb2-8441-7cf953a60406
       name: import_to_req
       base: null
       fields: {}

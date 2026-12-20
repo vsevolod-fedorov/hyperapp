@@ -16,6 +16,7 @@ definitions:
   ctr_collector.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 9a1dcd27-1f9e-4be7-b937-3ad6c2e77476
       name: ctr_collector
       base: null
       fields: {}

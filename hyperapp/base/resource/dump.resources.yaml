@@ -22,6 +22,7 @@ definitions:
   dump_resource_module.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 51e4e033-57fe-4536-bd92-a4b18e5d4743
       name: dump_resource_module
       base: null
       fields: {}

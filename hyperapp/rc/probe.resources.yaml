@@ -13,6 +13,7 @@ definitions:
   probe_context.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 50270eaa-3c70-42c3-b0df-14ce0f9fa646
       name: probe_context
       base: null
       fields: {}

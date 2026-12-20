@@ -19,6 +19,7 @@ definitions:
   marker_registry.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 11f06531-6d7b-4561-884a-3b42a4470fc3
       name: marker_registry
       base: null
       fields: {}

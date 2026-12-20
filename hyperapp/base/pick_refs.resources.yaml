@@ -19,6 +19,7 @@ definitions:
   pick_refs_cache.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 2982a719-02cb-43c1-8474-f8836d7ec998
       name: pick_refs_cache
       base: null
       fields: {}
@@ -43,6 +44,7 @@ definitions:
   pick_refs.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: e98db798-9c13-4c28-9dda-44ff7831cb24
       name: pick_refs
       base: null
       fields: {}

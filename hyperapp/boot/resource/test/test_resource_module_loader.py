@@ -102,6 +102,7 @@ def test_equal_references_keep_the_selected_names(loader, tmp_path):
           pair.t:
             type: builtin:type:record_mt
             value:
+              uuid: 150dda45-85b1-4bef-8b64-f40335e8dd14
               name: pair
               base: null
               fields:

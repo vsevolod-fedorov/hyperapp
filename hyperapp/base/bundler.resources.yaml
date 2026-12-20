@@ -20,6 +20,7 @@ definitions:
   bundler.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 0d0c0691-728f-447c-ad6f-e94a4485f814
       name: bundler
       base: null
       fields: {}

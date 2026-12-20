@@ -20,6 +20,7 @@ definitions:
   assoc_implanter.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: b7e8ce88-4574-439d-9e2c-6e3f32457590
       name: assoc_implanter
       base: null
       fields: {}
@@ -51,6 +52,7 @@ definitions:
   assoc_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 3ecc77ab-31ab-442d-8021-d68d6ae8d53a
       name: assoc_creg
       base: null
       fields: {}

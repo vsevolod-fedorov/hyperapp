@@ -18,6 +18,7 @@ definitions:
   rc_constructor_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: c714c815-df77-44a0-a06b-0591e34bfef1
       name: rc_constructor_creg
       base: null
       fields: {}

@@ -18,6 +18,7 @@ definitions:
   requirement_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: d76bcecc-85e2-4315-a842-f9ebfcdedd3b
       name: requirement_creg
       base: null
       fields: {}

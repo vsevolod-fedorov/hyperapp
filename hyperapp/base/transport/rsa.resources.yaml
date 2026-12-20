@@ -41,6 +41,7 @@ definitions:
   generate_rsa_identity.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: a127643c-197f-42f2-b2d4-dc915b589001
       name: generate_rsa_identity
       base: null
       fields: {}

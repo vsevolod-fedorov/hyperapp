@@ -32,6 +32,7 @@ definitions:
   compile_resources.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: e19cfa55-ed99-4080-8c9b-840be431ba5b
       name: compile_resources
       base: null
       fields: {}

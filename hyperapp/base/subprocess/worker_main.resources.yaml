@@ -22,6 +22,7 @@ definitions:
   subprocess_worker_main.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: ef20f031-33dc-4092-8823-e46c00c9ea5c
       name: subprocess_worker_main
       base: null
       fields: {}

@@ -36,6 +36,7 @@ definitions:
   resolver.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 4991a43b-7350-4ef4-be38-33e24deff121
       name: resolver
       base: null
       fields: {}
@@ -69,6 +70,7 @@ definitions:
   state.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 3d30c111-5c23-4bf6-8c0b-4b305c8595c2
       name: test_probe_state
       base: null
       fields: {}
@@ -93,6 +95,7 @@ definitions:
   registry.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 47ac009c-d645-4f4c-a9a2-0afc61abe7f4
       name: test_probe_registry
       base: null
       fields: {}

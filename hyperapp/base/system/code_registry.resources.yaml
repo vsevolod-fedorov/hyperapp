@@ -22,6 +22,7 @@ definitions:
   system_code_registry_factory.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: b5e8e0fe-10d4-4465-8bc6-44f29b47a79e
       name: system_code_registry_factory
       base: null
       fields: {}

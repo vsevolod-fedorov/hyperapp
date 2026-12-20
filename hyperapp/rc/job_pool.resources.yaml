@@ -18,6 +18,7 @@ definitions:
   job_pool.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 26b6ea40-fe32-419b-9399-70213bfd797e
       name: job_pool
       base: null
       fields: {}

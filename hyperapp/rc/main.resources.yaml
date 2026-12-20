@@ -20,6 +20,7 @@ definitions:
   main.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: b8976980-530e-4eb1-a3ef-0e9dc7969b34
       name: main
       base: null
       fields: {}

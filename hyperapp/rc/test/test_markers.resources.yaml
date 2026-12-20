@@ -20,6 +20,7 @@ definitions:
   test_service.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 88ba66ee-fbc0-45b9-9cd3-650b9841ad59
       name: test_service
       base: null
       fields: {}

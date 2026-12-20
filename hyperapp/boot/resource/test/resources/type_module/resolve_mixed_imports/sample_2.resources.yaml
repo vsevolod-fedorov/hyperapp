@@ -2,6 +2,7 @@ definitions:
   middle_2_record:
     type: builtin:type:record_mt
     value:
+      uuid: 9bb37b7f-79ee-4c88-bf1f-39c40cf67325
       name: middle_2_record
       base: null
       fields:

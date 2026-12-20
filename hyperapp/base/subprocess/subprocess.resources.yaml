@@ -25,6 +25,7 @@ definitions:
   subprocess_running.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: d7ea9ac5-e8d9-4333-a551-703a73cff40e
       name: subprocess_running
       base: null
       fields: {}

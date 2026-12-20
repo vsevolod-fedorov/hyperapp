@@ -26,6 +26,7 @@ definitions:
   identity_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: d27abf4c-8981-4fa2-997f-c31d40915532
       name: identity_creg
       base: null
       fields: {}
@@ -52,6 +53,7 @@ definitions:
   peer_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: d5e7e2f5-4f7a-430e-a5ae-b83b2225579b
       name: peer_creg
       base: null
       fields: {}
@@ -78,6 +80,7 @@ definitions:
   signature_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 5e596342-a38d-44fe-a0ec-7c8819bade06
       name: signature_creg
       base: null
       fields: {}
@@ -104,6 +107,7 @@ definitions:
   parcel_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: 8399b3cb-2832-440a-ae5b-2712b5bfa449
       name: parcel_creg
       base: null
       fields: {}
@@ -146,6 +150,7 @@ definitions:
   message_creg.service.t:
     type: builtin:type:record_mt
     value:
+      uuid: e0921ebc-7d45-40c7-a483-47d2f674efdc
       name: message_creg
       base: null
       fields: {}
