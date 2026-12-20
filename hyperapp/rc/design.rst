@@ -197,6 +197,10 @@ Runtime types and values
   declaration in its own right. Reject a conflicting description before caching a
   type, decoding its instances or publishing output. Include incoming bundle types;
   validate what is known on receipt and check dependencies as they become available.
+  Enable validation, UUID equality, hashing and ancestry checks with the wire
+  change. For example, ``job/import.types`` and ``job/test.types`` have identical
+  ``internal_error_result`` fields but must dispatch to different handlers from
+  the first boot.
 * Once validated, the UUID suffices for equality and hashing of declared types.
   Keep the original declared fields separate from the flattened field mapping used
   for construction and codecs. Freeze both; no mutation after validation. Keep
@@ -341,21 +345,33 @@ from its original; preserving the contract there is the author's responsibility.
 
 Allocation during compilation:
 
-* Treat a missing sidecar, entry or UUID for a compiled declaration as a new
-  declaration by default. RC allocates a fresh random UUID once. Assign IDs
-  before fingerprinting references between new types. Preserve existing IDs
-  and fingerprints. A malformed UUID is not a missing UUID.
-* Check the available evidence first. Reject conflicting declarations, changed
-  names or signatures, malformed mappings and repeated keys. Report a suspected
-  rename or ambiguous move with both missing and unused entries. Never infer
-  identity from shape, silently prune an entry or refresh a fingerprint.
-  Without surviving evidence, forgetting a sidecar gives a new identity.
+* By default a missing sidecar, entry or UUID means a new compiled declaration.
+  Allocate a fresh random UUID once, before fingerprinting references between
+  new types. Reject malformed IDs, repeated keys and malformed mappings. Check
+  any recorded name and signature even if the UUID is missing. Never refresh
+  a fingerprint to accept a changed declaration.
+* Check for ambiguous additions **within one sidecar**. Retain unused entries.
+  If a new key is absent and an old key is unused, report both and stop before
+  allocation: removing ``foo`` and adding ``bar`` looks just like renaming
+  ``foo``. To confirm an independent addition, add ``bar: {}`` to the sidecar;
+  RC supplies its UUID, name and signature. To preserve an unchanged declaration
+  under a different resource key, move its complete entry. Changing the declared
+  name under that UUID is still an error.
+* An unused entry in another module cannot block an addition. A move without
+  its sidecar therefore gets a new identity. Never match by shape or silently
+  prune unused entries.
 * Resolve static declarations before workers. Discover generated declarations
-  on the master from accepted constructors, including shared children. Incomplete
-  discovery cannot establish that an entry is unused. Reuse an allocation on
-  retries. Return changed sidecars separately from generated resource files for
-  in-memory callers. Validate before writing; persist sidecars atomically per
-  file before publishing dependent YAML. A second build changes no IDs or bytes.
+  on the master from accepted constructors, including shared children. A failed
+  or incomplete job contributes none. An unmatched key may still be discovered
+  by another job: defer any addition that depends on deciding whether that key
+  is unused. If discovery stays incomplete, leave the undecidable addition
+  unwritten. Reuse validated allocations across retries.
+* Sidecars are source, so a later test or output failure does not discard an
+  already validated, unambiguous identity. Never write a conflicting sidecar
+  or publish generated resources for a failed project. Return sidecar changes separately
+  from generated files, including on partial failure. The CLI writes each
+  sidecar atomically before publishing dependent YAML. Rebuilding with those
+  sidecars changes no IDs or bytes.
 
 Generated identities
 ~~~~~~~~~~~~~~~~~~~~
@@ -366,8 +382,11 @@ the key once, shared by discovery and naming. Waiting for the dumper is too late
 the instance already needs an animated type. Pass a per-compilation lookup to the
 constructor's resource construction, not a mutable allocator to markers. A shared
 child such as ``common.service.t`` in ``multiple_roots`` needs an entry even when no
-constructor returns it as an explicit root. Equal repeated requests for that declaration
-share the entry; a different definition claiming the same output key is still an error.
+constructor returns it as an explicit root. Group declarations by provider Path
+and local key before allocating IDs. Equal requests share an entry. Incompatible
+requests for one key are a naming collision in the owning project: report both
+declarations without assigning them a common UUID. A conflict between declarations
+that already carry the same UUID remains fatal.
 
 RC writes the UUID directly into each generated type definition, including child
 types. The runtime reads only that declaration, never the sidecar. A failed
@@ -415,7 +434,7 @@ reference rules. Reject collisions with local definitions. Represent exceptions,
 bases, ordered fields, list and optional expressions in reloadable YAML. Include
 type-only projects and apply publication checks to the actual emitted references.
 
-Proposed: let the user select just the type modules in RC, without running dyn
+Allow the user to select just the type modules in RC, without running dyn
 tests. This permits explicit regeneration even while a bootstrap project's tests
 depend on features still under development. The normal full build still checks
 the whole project.
@@ -424,8 +443,11 @@ the whole project.
 ``.types`` module in ``base`` and ``rc`` before starting the UUID-aware compiler.
 Use the generated header so RC owns subsequent regeneration. Supply matching
 sidecars up front: otherwise the first compile would allocate different UUIDs.
-Also add inline UUIDs to all existing handwritten type definitions. Check in
-these resources with the loader switch so a fresh checkout can start RC.
+Supply inline UUIDs for handwritten definitions before fingerprinting compiled
+types that refer to them. Check in the marked bootstrap YAML with the loader
+switch, including types needed to boot the test projects. The same switch must
+enable RC to emit type YAML for a clean workspace: runtime reload tests cannot
+depend on checked-in output in the workspace under test.
 Verify that RC reproduces the initial types from source without reading the
 seed YAML as workspace input. When changing these type sources,
 explicitly regenerate and commit the matching output with them. Boot reads
@@ -919,12 +941,15 @@ Keep the following questions separate:
   type definition selected by the registration; for a compiled one use the accepted
   constructor's Path and key. Neither a content ref nor a display name identifies
   the declaration. Preserve the layer choosing the implementation as well.
-* **Which implementation is visible here?** Proposed active layers are the root
-  ``config:config`` system configurations of direct imports (once each in first
-  alias order), then the local one, with compiled contributions in their owning
-  projects. Loading a worker or subprocess config does not activate it. A local
-  replacement needs its own registration target in the replacing project; the
-  imported target must still serve other consumers.
+* **Which implementation is visible here?** Visit direct imports once each in
+  first alias order, then the local project. In each project apply its generated
+  registrations first, then its manual root ``config:config`` if present. This
+  lets an explicit override win locally without overriding a later project.
+  To override a generated service from manual YAML, use an identical copy of
+  its type with the same UUID; the generated dyn file is not a workspace input.
+  Loading a worker or subprocess config does not activate it. A local replacement
+  needs its own registration target in the replacing project; the imported target
+  must still serve other consumers.
 * **What can a caller request by name?** Map each visible service type name to
   candidate targets after overrides. Two unrelated ``widget`` declarations are
   ambiguous by name but usable together by type. Aliases for the same provider
@@ -950,8 +975,8 @@ declaration under the original UUID is always an error, never an override.
 Services and configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* Emit project registrations for `Object services`_ and specify how the application combines
-  them with manual layers. Use `Service provider targets (planned)`_ for selection.
+* Emit project registrations for `Object services`_. Provider lookup, job configuration
+  and runtime setup use the same order from `Service provider targets (planned)`_.
 * Service parameter binding, object versus factory inference, name lookup and retry policy belong to
   concrete services, not generic probes. Keep application configuration dependencies separate from
   Python imports: ``services.*`` continues to mean boot services. Attribute discoveries to the provider
