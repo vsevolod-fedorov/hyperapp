@@ -150,11 +150,24 @@ A module with no local tests gets only the types it uses at import time.
 Persistent type identity
 ++++++++++++++++++++++++
 
-**Through I2:** handwritten declarations have inline UUIDs and ``.types``
+**Through I3a:** handwritten declarations have inline UUIDs and ``.types``
 modules have matching identity sidecars. The first type YAML is staged in
 ``bootstrap/`` at the repository root. The current loader still reads
-``.types`` and ignores UUIDs. Typed Mosaic entries and expected-type checks
+``.types`` and checks the spelling of supplied declaration UUIDs in resource
+YAML before the legacy codec discards them. Typed Mosaic entries and expected-type checks
 are in use; the UUID wire format, validation, allocation and emission are planned.
+
+`The UUID constructors <../boot/htypes/declared.py>`_ are ready for direct use
+and registry tests. Each identity is a string: a declaration ID,
+``builtin:<symbol>`` or ``definition:<source ID>``. Generate UUIDs by default,
+but accept any nonempty string without a colon in the ``uuid`` field. Colons
+are reserved for internal identities. The constructors
+assume consistent declarations; they do not validate one
+declaration against another. Until the coordinated switch, boot still imports
+the module-based constructors. Both implementations share field handling
+and value templates. Python protocol declarations now call
+``builtin_record`` explicitly, so changing the factory and ``ref_t`` at the
+switch requires no inference from a module name.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -224,9 +237,8 @@ Runtime types and values
   Derived records and exceptions do not redeclare inherited fields, so excluding the
   base's field names recovers the declared fields in order. Keep
   sorting independent of Python type objects. Python hashes are never persistent IDs.
-* Today ``TRecord`` compares module, name and flattened fields; ``TException`` omits
-  the module. Both walk the base chain by object identity. Instead compare each ancestor
-  by type equality. Keep exact-type tests (``is_record`` and expected capsule types)
+* The staged constructors compare each ancestor by type equality. Keep
+  exact-type tests (``is_record`` and expected capsule types)
   distinct from accepting subclasses. Record tuples include ``_t`` and exception values
   compare their ``_t`` and fields, so equal values of unchanged copies can be dictionary
   keys without making two independent zero-field values equal.
@@ -241,11 +253,13 @@ Runtime types and values
   needs refs, meta types and coders before it can load any projects. Direct test-only
   construction may use an explicit ephemeral identity, never an implicit name-based
   fallback for a persistent type.
-* ``TypeToDefinitionMapper`` builds a second type for decoding YAML, replacing ref fields
-  with strings and appending ``_def``. Give this projection a separate, deterministic
-  identity derived from the source UUID and a fixed definition role, even for empty
-  records. A name suffix alone will no longer distinguish the two. Reuse the derivation
-  for nested records and bases; these are not additional source declarations.
+* ``TypeToDefinitionMapper`` currently builds a second description for decoding
+  YAML. At the switch use `definition_type <../boot/resource/definition_type.py>`_
+  on the animated type instead. It replaces refs with strings, appends ``_def``
+  and keys each projection by ``definition:<source UUID>``, even for empty
+  records. Repeated nested types and bases share a projection within that walk.
+  Keep the mapping local to the resource codec: these helpers are neither
+  additional declarations nor wire types.
 
 Python class names
 ~~~~~~~~~~~~~~~~~~
@@ -256,20 +270,22 @@ class implementing that value has a different lifetime: two boots in the same
 interpreter can construct separate classes for the same UUID.
 
 Give both classes the same stable ``__name__``. Append the first
-four lowercase hex digits of SHA-256 over the UUID's 16 bytes to the declared
+four lowercase hex digits of SHA-256 over the UTF-8 identity string to the declared
 name. For example, ``widget`` with UUID ``8fae8637-15f8-4c7a-9532-6404f3af928b``
-becomes ``widget_07c3``. Use the same short label in ordinary instance
-representations, preserving special formats such as ``TRef``. Use reserved
-protocol symbols for builtins and the projection's own identity for a YAML
-definition type. No counters, Python ``hash()`` or ``_used_type_names`` table.
+becomes ``widget_28b5``. Use the same short label in ordinary instance
+representations, preserving special formats such as ``TRef``. Builtins supply
+their protocol symbols as explicit labels, bypassing hashing. YAML projections
+use the default rule, including the ``definition:`` prefix in the input.
 
-A short label can collide. Give ``__qualname__`` the full UUID in hex after
+A short label can collide. Give ``__qualname__`` the full identity string after
 the declared name so distinct declared types always have distinct qualified
 names. Never change a label based on which type loaded first. Show the full
 UUID in conflict diagnostics. Neither Python name participates in equality,
 dispatch, fingerprints, serialization, resource naming or output ordering.
-Reuse one class per type object, including on concurrent first use, without
-sharing type objects between boots.
+Create the value class when constructing the UUID type so concurrent users
+share one class without a lock or cross-boot cache. Validate field names
+before generating Python code. Exceptions reserve ``args`` (coerced to a
+tuple by Python) and ``self`` (the initializer receiver).
 
 Serialization and caches
 ~~~~~~~~~~~~~~~~~~~~~~~~

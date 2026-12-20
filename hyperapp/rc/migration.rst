@@ -3,7 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: I3a, runtime type identity.
+the remaining work and gives acceptance criteria. **Next: review I3a before I3b.
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -119,23 +119,45 @@ Completed on top of ``66e92c20a``. Three independent preparations:
 Session I3a — Runtime type identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Replace ``module_name`` with ``uuid`` on record and exception types. Distinguish
-declared types, reserved builtins and YAML projections. Freeze declared and
-flattened fields separately. Change equality, hashing, instance and subclass
-checks together. Replace flattened equality assertions with ancestry checks.
-Exercise direct construction and equal types from independent registries.
+Prepared on top of ``1e3cda584``. ``boot/htypes/declared.py`` supplies the
+UUID constructors for I3b. Keep them out of the live package exports until
+the coordinated switch.
 
-Verify the `class name example <design.rst#python-class-names>`_ across boots,
-hash seeds and creation orders. Force a short-label collision; qualified names
-and dispatch must distinguish the UUIDs in either order. Check concurrent first
-use and repeated instances.
+1. **Fields.** Both runtimes derive ``declared_fields`` by excluding inherited
+   names from ``fields``. Field dictionaries are read-only by convention.
+   The meta, type-module and resource tests check the base and declared fields
+   directly; ``test_fields.py`` checks field order through an empty intermediate type.
+2. **Identity.** ``boot/htypes/test/test_declared.py`` uses independent
+   ``boot_services`` registries with local factories. It checks type and
+   value keys, exact checks versus ancestry, and the
+   `class name example <design.rst#python-class-names>`_ across boots and hash
+   seeds. Two UUIDs yield ``widget_28b5``; both registration orders preserve
+   distinct qualified names and dispatch. Eight threads share one value
+   class per type object.
+3. **Reserved identities.** Python-defined records use an explicit factory.
+   The resource loader rejects reserved, empty and non-string IDs on
+   declarations, but still accepts legacy inputs without an ID.
+   ``boot/resource/test/test_definition_type.py`` exercises empty, nested
+   and derived projections without serializing them.
+
+``./run_tests.sh -q --tb=short --show-capture=no hyperapp/boot hyperapp/base/test hyperapp/rc/test``:
+377 passed. ``rc.sh`` matched the baseline: 87 of 94 targets resolved,
+with seven fixture-related failures.
+
+Integration still needs validated animation in I3b, resource codec wiring
+(including reverse mapping) in I3c, bootstrap and reverse-cache checks in
+I3d, and all producers and bootstrap files in I4. At activation replace the
+module-based classes, builtin factory and ``ref_t`` together, retaining the
+shared value templates. The current loader still runs on the original descriptions.
 
 Session I3b — Wire format and declaration validation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Replace ``module_name`` in both meta records, animation and direct callers.
 Exercise ``test_meta.py``, CDR, dictionary coders and fresh-interpreter bundles.
-Check exact IDs for empty, nested and derived types and reject invalid wire IDs.
+Check exact IDs for empty, nested and derived types. Require a UUID and
+reuse ``validate_declared_identity`` to reject reserved or malformed wire IDs
+and pass the validated string to the constructor.
 Neither Python class name may affect the wire or YAML.
 
 Share validation across loading and animation within a boot. Reject conflicts
