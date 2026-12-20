@@ -1,0 +1,36 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  service_param: system.t:service_param
+
+definitions:
+
+  config_adapter:
+    type: builtin:type:record_mt
+    value:
+      uuid: 136de1f4-973a-4238-9c26-777914ae4e42
+      name: config_adapter
+      base: null
+      fields: {}
+
+  service_args_adapter:
+    type: builtin:type:record_mt
+    value:
+      uuid: b286b279-7186-4cf0-940f-87ce50c5d42c
+      name: service_args_adapter
+      base: null
+      fields:
+        args: service_param_list.t
+
+  service_object_adapter:
+    type: builtin:type:record_mt
+    value:
+      uuid: 681bd321-410d-4923-b475-f69fc4d4f83c
+      name: service_object_adapter
+      base: null
+      fields: {}
+
+  service_param_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: service_param

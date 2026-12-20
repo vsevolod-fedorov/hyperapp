@@ -1,0 +1,22 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: path.t:path
+
+definitions:
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string
+
+  type_req:
+    type: builtin:type:record_mt
+    value:
+      uuid: 4ceb8988-2354-4238-92d2-a0cfb0d482ad
+      name: type_req
+      base: null
+      fields:
+        path: path
+        prefix: string_list.t
+        import_as: string_list.t

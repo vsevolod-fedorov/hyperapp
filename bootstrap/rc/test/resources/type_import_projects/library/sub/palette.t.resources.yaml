@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  color:
+    type: builtin:type:record_mt
+    value:
+      uuid: 2ae994d7-3768-429b-b501-c2677349cb3d
+      name: color
+      base: null
+      fields:
+        name: builtin:type:string

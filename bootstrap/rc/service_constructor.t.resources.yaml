@@ -1,0 +1,16 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: path.t:path
+
+definitions:
+
+  service:
+    type: builtin:type:record_mt
+    value:
+      uuid: f4555e4f-bbbe-40ec-a6bc-0f188d280b78
+      name: service
+      base: null
+      fields:
+        path: path
+        name: builtin:type:string

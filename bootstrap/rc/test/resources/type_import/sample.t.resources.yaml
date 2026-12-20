@@ -1,0 +1,23 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  line:
+    type: builtin:type:record_mt
+    value:
+      uuid: d18539a9-d535-49c8-976e-c391a23961f6
+      name: line
+      base: null
+      fields:
+        start: point
+        end: point
+
+  point:
+    type: builtin:type:record_mt
+    value:
+      uuid: dfe3b1b9-ad4d-4ecf-aced-5b3ee3891bae
+      name: point
+      base: null
+      fields:
+        x: builtin:type:int
+        y: builtin:type:int

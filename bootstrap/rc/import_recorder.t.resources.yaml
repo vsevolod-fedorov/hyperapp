@@ -1,0 +1,36 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: path.t:path
+
+definitions:
+
+  import_cfg_item:
+    type: builtin:type:record_mt
+    value:
+      uuid: a388637d-f88d-4715-8547-0b13fe6e1e71
+      name: import_cfg_item
+      base: null
+      fields:
+        import_path: string_list.t
+        resource: builtin:type:ref
+
+  import_cfg_item_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: import_cfg_item
+
+  import_recorder:
+    type: builtin:type:record_mt
+    value:
+      uuid: c492afa7-7305-4bac-8009-5740bc66eb71
+      name: import_recorder
+      base: null
+      fields:
+        module_path: path
+        cfg_items: import_cfg_item_list.t
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string

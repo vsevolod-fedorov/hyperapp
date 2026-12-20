@@ -1,0 +1,19 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  bar_record: sample.t:bar_record
+  bar_subdir_record: subdir/sample.t:bar_record
+  foo_record: foox:sample.t:foo_record
+
+definitions:
+
+  composite:
+    type: builtin:type:record_mt
+    value:
+      uuid: 1f5721c6-3c82-49bb-95da-d7a2183efa60
+      name: composite
+      base: null
+      fields:
+        foo: foo_record
+        bar_subdir: bar_subdir_record
+        bar: bar_record

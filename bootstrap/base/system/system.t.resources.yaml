@@ -1,0 +1,155 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  actor:
+    type: builtin:type:record_mt
+    value:
+      uuid: f1a82353-782b-4a98-b038-148cc41272a0
+      name: actor
+      base: null
+      fields:
+        fn: builtin:type:ref
+        service_params: service_param_list.t
+
+  adapter_creg:
+    type: builtin:type:record_mt
+    value:
+      uuid: 07819bdc-71d4-4f4e-852d-4ba35802b711
+      name: adapter_creg
+      base: null
+      fields: {}
+
+  config_creg:
+    type: builtin:type:record_mt
+    value:
+      uuid: f9b31ca9-7624-4aab-a3a4-3b43360ec851
+      name: config_creg
+      base: null
+      fields: {}
+
+  data_item:
+    type: builtin:type:record_mt
+    value:
+      uuid: f7c035de-74e1-4cc9-838a-ab2c50d36163
+      name: data_item
+      base: null
+      fields:
+        key: builtin:type:ref
+        value: builtin:type:ref
+
+  data_item_list:
+    type: builtin:type:record_mt
+    value:
+      uuid: 6bece085-e163-405d-96ef-e637e75379da
+      name: data_item_list
+      base: null
+      fields:
+        items: data_item_list.t
+
+  data_item_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: data_item
+
+  ref_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:ref
+
+  service_actor:
+    type: builtin:type:record_mt
+    value:
+      uuid: d5235f9c-e8a6-4938-a0f9-9f27a87baf4d
+      name: service_actor
+      base: null
+      fields:
+        fn: builtin:type:ref
+        adapters: ref_list.t
+
+  service_config:
+    type: builtin:type:record_mt
+    value:
+      uuid: 1eccff0b-03cf-4aa1-a2fe-530be7eaadea
+      name: service_config
+      base: null
+      fields:
+        service: builtin:type:ref
+        config: builtin:type:ref
+
+  service_config_creg:
+    type: builtin:type:record_mt
+    value:
+      uuid: 47f0195f-48d4-481a-a60e-aced7c3f9e95
+      name: service_config_creg
+      base: null
+      fields: {}
+
+  service_config_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: service_config
+
+  service_creg:
+    type: builtin:type:record_mt
+    value:
+      uuid: 7164ee54-e42e-4fdc-8ac0-becab7e5bbc3
+      name: service_creg
+      base: null
+      fields: {}
+
+  service_param:
+    type: builtin:type:record_mt
+    value:
+      uuid: d33fbfcd-ef4a-46a6-abe5-edfc5fe1c3d2
+      name: service_param
+      base: null
+      fields:
+        name: builtin:type:string
+        service: builtin:type:ref
+
+  service_param_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: service_param
+
+  subsystem_factory:
+    type: builtin:type:record_mt
+    value:
+      uuid: f625f0a4-e8f5-43ee-8564-c72ebb44bcae
+      name: subsystem_factory
+      base: null
+      fields: {}
+
+  system_config:
+    type: builtin:type:record_mt
+    value:
+      uuid: 94e154e8-509c-496f-8205-9ea2eef0a585
+      name: system_config
+      base: null
+      fields:
+        services: service_config_list.t
+
+  typed_item:
+    type: builtin:type:record_mt
+    value:
+      uuid: 3bd2b64b-8366-46bb-b3aa-63e3baee535f
+      name: typed_item
+      base: null
+      fields:
+        t: builtin:type:ref
+        value: builtin:type:ref
+
+  typed_item_list:
+    type: builtin:type:record_mt
+    value:
+      uuid: cf94c321-c110-4233-ac1d-4644048ec7a6
+      name: typed_item_list
+      base: null
+      fields:
+        items: typed_item_list.t
+
+  typed_item_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: typed_item

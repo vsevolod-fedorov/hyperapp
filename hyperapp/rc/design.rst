@@ -150,10 +150,11 @@ A module with no local tests gets only the types it uses at import time.
 Persistent type identity
 ++++++++++++++++++++++++
 
-**I1 seeds only:** handwritten declarations have inline UUIDs and ``.types``
-modules have matching identity sidecars for bootstrap. The current loader
-ignores these IDs. Allocation, validation and the runtime and emission changes
-below are planned.
+**I2 bootstrap:** handwritten declarations have inline UUIDs and ``.types``
+modules have matching identity sidecars. The first type YAML is staged in
+``bootstrap/`` at the repository root. The current loader still reads
+``.types`` and ignores UUIDs. The UUID wire format, validation, allocation and
+emission are planned.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -429,8 +430,10 @@ bundles still carry values and types between processes.
 Type module compilation
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-I1 reserves the IDs in ``*.t.identities.yaml``; it does not yet emit
-``*.t.resources.yaml``. The following contract applies after the switch.
+I1 reserves the IDs in ``*.t.identities.yaml``. The I2 ``bootstrap/`` tree
+mirrors paths relative to ``hyperapp/`` so I3 can overlay the prepared files
+on the corresponding projects in tests. It lies outside all live resource
+roots until I4c. The following contract applies after the switch.
 
 **Only RC compiles types.** The user explicitly runs RC for ``base`` and ``rc``
 just as for application projects. Runtime boot, including RC's own startup, loads
@@ -461,14 +464,27 @@ RC excludes previous type and dyn outputs from workspace inputs. Before worker
 jobs it resolves current type sources together with manual definitions, including
 forward and mixed imports. Manual references to compiled type modules use these
 current definitions. This does not allow references to generated dyn resources.
-Preserve nearest-module resolution, aliases and re-exported names; a reference to
-an imported type must not introduce another declaration. For example, importing
-``path`` in ``job/import.types`` also exposes ``job/import.t:path``. Proposed:
-write these names in an ``aliases`` mapping alongside ``definitions`` in type
-YAML, e.g. ``path: :path.t:path``. Resolve each target using ordinary resource
-reference rules. Reject collisions with local definitions. Represent exceptions,
-bases, ordered fields, list and optional expressions in reloadable YAML. Include
-type-only projects and apply publication checks to the actual emitted references.
+Preserve nearest-module resolution, aliases and re-exported names. An optional
+top-level ``aliases`` mapping exports local names without copying declarations
+or assigning IDs. For example, ``job/import.t.resources.yaml`` exposes
+``job/import.t:path`` and ``job/import.t:test_function``::
+
+  aliases:
+    path: :path.t:path
+    test_function: test.t:test_function
+
+Resolve each target by ordinary resource reference rules in the exporting
+module. Register aliases alongside definitions before resolving either; reject
+collisions. Fields and bases can then use the local names. For an import
+``as`` another name, the alias key is the new name and the target retains
+the provider's key. Keep the target reference for publication checks.
+Lists and options use ordinary ``list_mt`` and ``optional_mt`` definitions
+with ``element`` and ``base`` references respectively. The prepared files
+share repeated wrappers within a module under local keys such as
+``ref_list.t``. These helpers have no UUID. For records and exceptions,
+preserve declared field order and keep inherited fields on the base.
+Include type-only projects in publication checks against the references
+actually emitted.
 
 Allow the user to select just the type modules in RC, without running dyn
 tests. This permits explicit regeneration even while a bootstrap project's tests

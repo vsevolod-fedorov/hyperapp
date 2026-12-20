@@ -1,0 +1,87 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: :path.t:path
+  test_function: test.t:test_function
+
+definitions:
+
+  failed_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: aaba556e-ed4e-4086-92fe-95357dc6205f
+      name: failed_result
+      base: null
+      fields:
+        target: builtin:type:string
+        requirements: ref_list.t
+        error: builtin:type:string
+        traceback: string_list.t
+
+  import_job:
+    type: builtin:type:record_mt
+    value:
+      uuid: cfc19947-4c4e-4b86-8f96-67867b77f52f
+      name: import_job
+      base: null
+      fields:
+        target: builtin:type:string
+        path: path
+        source: builtin:type:string
+        cfg_items: ref_list.t
+
+  incomplete_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: a7b41bee-d47c-42b9-875c-6d26f165d90d
+      name: incomplete_result
+      base: null
+      fields:
+        target: builtin:type:string
+        blocked_on: ref_opt.t
+        requirements: ref_list.t
+        tested_requirements: ref_list.t
+
+  internal_error_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: 9e55c092-4543-4f50-bf15-5ac33e849726
+      name: internal_error_result
+      base: null
+      fields:
+        target: builtin:type:string
+        error: builtin:type:string
+        traceback: string_list.t
+
+  ref_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:ref
+
+  ref_opt.t:
+    type: builtin:type:optional_mt
+    value:
+      base: builtin:type:ref
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string
+
+  succeeded_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: c988c360-03cf-4d3c-9afb-13f64e2b7927
+      name: succeeded_result
+      base: null
+      fields:
+        target: builtin:type:string
+        requirements: ref_list.t
+        tested_requirements: ref_list.t
+        test_functions: test_function_list.t
+        constructors: ref_list.t
+
+  test_function_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: test_function

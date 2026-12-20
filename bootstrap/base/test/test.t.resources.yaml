@@ -1,0 +1,85 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  big:
+    type: builtin:type:record_mt
+    value:
+      uuid: 4680ac7f-bac0-413b-9d89-97e6b8a23aa8
+      name: big
+      base: null
+      fields:
+        value: builtin:type:string
+
+  complex_1:
+    type: builtin:type:record_mt
+    value:
+      uuid: cd54286b-1579-435d-bcd9-7c29e103f307
+      name: complex_1
+      base: null
+      fields:
+        inner: simple
+
+  complex_2:
+    type: builtin:type:record_mt
+    value:
+      uuid: a0237d41-7bcb-43bb-918a-a91e4439c0bc
+      name: complex_2
+      base: null
+      fields:
+        simple: simple
+        derived: derived
+
+  derived:
+    type: builtin:type:record_mt
+    value:
+      uuid: 86c138ba-2f74-4944-8efb-80fc369e9827
+      name: derived
+      base: simple
+      fields:
+        value: builtin:type:string
+
+  empty:
+    type: builtin:type:record_mt
+    value:
+      uuid: f9a2579d-c421-4368-9d0a-177cb8ee7b54
+      name: empty
+      base: null
+      fields: {}
+
+  rec_list:
+    type: builtin:type:record_mt
+    value:
+      uuid: c69277c5-64a8-40f7-92dc-c6e64f8e3f01
+      name: rec_list
+      base: null
+      fields:
+        elements: simple_list.t
+
+  ref_list:
+    type: builtin:type:record_mt
+    value:
+      uuid: 4ddc58e2-89fd-41e6-bdff-f966be04f1c0
+      name: ref_list
+      base: null
+      fields:
+        elements: ref_list.t
+
+  ref_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:ref
+
+  simple:
+    type: builtin:type:record_mt
+    value:
+      uuid: cad4bf99-efcd-478b-9b39-4ca1e829b5fd
+      name: simple
+      base: null
+      fields:
+        id: builtin:type:int
+
+  simple_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: simple

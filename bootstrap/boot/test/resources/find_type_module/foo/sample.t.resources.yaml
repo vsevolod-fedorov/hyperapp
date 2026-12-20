@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  foo_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: 5307aa66-476e-4f4b-9e6e-d997a3c1b723
+      name: foo_record
+      base: null
+      fields:
+        an_int: builtin:type:int

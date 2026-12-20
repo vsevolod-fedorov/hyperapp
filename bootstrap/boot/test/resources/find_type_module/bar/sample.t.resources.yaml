@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  bar_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: ac065dee-e401-4397-9990-e0113fec2b51
+      name: bar_record
+      base: null
+      fields:
+        a_bool: builtin:type:bool

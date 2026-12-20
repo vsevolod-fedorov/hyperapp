@@ -1,0 +1,13 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  point:
+    type: builtin:type:record_mt
+    value:
+      uuid: 0834f930-5241-4678-8867-c8199a95cf50
+      name: point
+      base: null
+      fields:
+        x: builtin:type:int
+        y: builtin:type:int

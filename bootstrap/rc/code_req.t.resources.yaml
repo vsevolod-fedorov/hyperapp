@@ -1,0 +1,33 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: path.t:path
+
+definitions:
+
+  code_req:
+    type: builtin:type:record_mt
+    value:
+      uuid: 1e5e5355-4f96-40fc-9db1-bf4922ac4fa3
+      name: code_req
+      base: null
+      fields:
+        path: path
+        prefix: string_list.t
+        import_as: string_list.t
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string
+
+  tested_code_req:
+    type: builtin:type:record_mt
+    value:
+      uuid: 94d62805-dde4-415b-9632-3aa18c527762
+      name: tested_code_req
+      base: null
+      fields:
+        path: path
+        prefix: string_list.t
+        import_as: string_list.t

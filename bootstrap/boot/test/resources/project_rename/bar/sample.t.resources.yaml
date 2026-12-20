@@ -1,0 +1,25 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  inner_a: foo_a:sample.t:inner_record
+  inner_b: foo_b:sample.t:inner_record
+
+definitions:
+
+  empty_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: 113d6ad1-9dd4-4675-b0c0-8395df123d6e
+      name: empty_record
+      base: null
+      fields: {}
+
+  outer_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: 2e0059ab-c434-413c-9f92-ac7d1e2c5896
+      name: outer_record
+      base: null
+      fields:
+        inner_a: inner_a
+        inner_b: inner_b

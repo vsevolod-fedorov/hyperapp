@@ -1,0 +1,17 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  config:
+    type: builtin:type:record_mt
+    value:
+      uuid: 81d406c5-8823-40ca-8b62-8bd014466658
+      name: config
+      base: null
+      fields:
+        message_size_limit: int_opt.t
+
+  int_opt.t:
+    type: builtin:type:optional_mt
+    value:
+      base: builtin:type:int

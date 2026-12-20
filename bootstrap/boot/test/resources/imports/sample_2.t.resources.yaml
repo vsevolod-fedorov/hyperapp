@@ -1,0 +1,15 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  inner_record: sample_1.t:inner_record
+
+definitions:
+
+  outer_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: a13db5c0-48b6-484d-ba7f-939f97a6d50b
+      name: outer_record
+      base: null
+      fields:
+        inner: inner_record

@@ -1,0 +1,88 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: :path.t:path
+
+definitions:
+
+  failed_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: aa10f439-973b-46cc-ba27-fea3a743381a
+      name: failed_result
+      base: null
+      fields:
+        target: builtin:type:string
+        requirements: ref_list.t
+        tested_requirements: ref_list.t
+        error: builtin:type:string
+        traceback: string_list.t
+
+  incomplete_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: 9800bc79-7e16-4499-86e0-6b6a406d427e
+      name: incomplete_result
+      base: null
+      fields:
+        target: builtin:type:string
+        requirements: ref_list.t
+        tested_requirements: ref_list.t
+
+  internal_error_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: 2ba7c35c-729a-4839-8636-b51d76061785
+      name: internal_error_result
+      base: null
+      fields:
+        target: builtin:type:string
+        error: builtin:type:string
+        traceback: string_list.t
+
+  ref_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:ref
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string
+
+  succeeded_result:
+    type: builtin:type:record_mt
+    value:
+      uuid: e0b62dd5-3ab9-4ac4-a353-b5095b0ed342
+      name: succeeded_result
+      base: null
+      fields:
+        target: builtin:type:string
+        requirements: ref_list.t
+        tested_requirements: ref_list.t
+        constructors: ref_list.t
+
+  test_function:
+    type: builtin:type:record_mt
+    value:
+      uuid: f5ca8ab0-3f7d-48e3-87b6-e2bd9d05fb3a
+      name: test_function
+      base: null
+      fields:
+        name: builtin:type:string
+        params: string_list.t
+        is_async: builtin:type:bool
+        is_generator: builtin:type:bool
+
+  test_job:
+    type: builtin:type:record_mt
+    value:
+      uuid: f509c96b-0804-4c69-8501-a441fb08d82d
+      name: test_job
+      base: null
+      fields:
+        target: builtin:type:string
+        path: path
+        source: builtin:type:string
+        cfg_items: ref_list.t
+        function: test_function

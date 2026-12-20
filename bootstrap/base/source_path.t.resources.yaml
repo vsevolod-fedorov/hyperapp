@@ -1,0 +1,13 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  source_path_assoc:
+    type: builtin:type:record_mt
+    value:
+      uuid: 5a665496-cdba-4b5d-8cff-2568021918d0
+      name: source_path_assoc
+      base: null
+      fields:
+        python_module: builtin:type:ref
+        path: builtin:type:string

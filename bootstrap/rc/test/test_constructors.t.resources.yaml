@@ -1,0 +1,17 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: rc:path.t:path
+
+definitions:
+
+  constructor:
+    type: builtin:type:record_mt
+    value:
+      uuid: ee4b70d4-6349-45a7-9400-0216e6851f0e
+      name: constructor
+      base: null
+      fields:
+        path: path
+        key: builtin:type:string
+        value: builtin:type:string

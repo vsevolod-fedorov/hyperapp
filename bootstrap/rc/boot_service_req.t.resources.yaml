@@ -1,0 +1,22 @@
+# Automatically generated file. Do not edit.
+
+aliases:
+  path: path.t:path
+
+definitions:
+
+  boot_service_req:
+    type: builtin:type:record_mt
+    value:
+      uuid: 285a82d7-44d8-4fe9-81c2-4df22f0c4476
+      name: boot_service_req
+      base: null
+      fields:
+        path: path
+        prefix: string_list.t
+        import_as: string_list.t
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string

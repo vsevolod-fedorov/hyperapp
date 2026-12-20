@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  shade:
+    type: builtin:type:record_mt
+    value:
+      uuid: f216d7f3-7a09-4e9c-927e-f2eedcb1e73f
+      name: shade
+      base: null
+      fields:
+        level: builtin:type:int

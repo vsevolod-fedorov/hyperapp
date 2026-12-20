@@ -1,0 +1,21 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  file:
+    type: builtin:type:record_mt
+    value:
+      uuid: 6a38e5e8-6b9b-43ab-8c24-d9b7aa761fda
+      name: file
+      base: null
+      fields:
+        data: builtin:type:binary
+
+  file_def:
+    type: builtin:type:record_mt
+    value:
+      uuid: 931d1b1b-3bb2-436e-8c57-70c31cb2b9ff
+      name: file_def
+      base: null
+      fields:
+        path: builtin:type:string

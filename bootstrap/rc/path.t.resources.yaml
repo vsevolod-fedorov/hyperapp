@@ -1,0 +1,18 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  path:
+    type: builtin:type:record_mt
+    value:
+      uuid: e867c4d2-58be-479e-b842-7e2e78cfda6e
+      name: path
+      base: null
+      fields:
+        project: builtin:type:string
+        path: string_list.t
+
+  string_list.t:
+    type: builtin:type:list_mt
+    value:
+      element: builtin:type:string

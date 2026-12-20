@@ -1,0 +1,45 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  rsa_identity:
+    type: builtin:type:record_mt
+    value:
+      uuid: d1a00c4d-0ad6-4102-8d55-9f0488e70ef7
+      name: rsa_identity
+      base: null
+      fields:
+        private_key_pem: builtin:type:binary
+
+  rsa_parcel:
+    type: builtin:type:record_mt
+    value:
+      uuid: 1750f6f4-2961-4fa8-875a-d004951c71e6
+      name: rsa_parcel
+      base: null
+      fields:
+        receiver_public_key_pem: builtin:type:binary
+        encrypted_fernet_key: builtin:type:binary
+        encrypted_bundle: builtin:type:binary
+        sender_signature_ref: builtin:type:ref
+
+  rsa_peer:
+    type: builtin:type:record_mt
+    value:
+      uuid: dc32232e-12e5-4aca-9567-fc34f06eadff
+      name: rsa_peer
+      base: null
+      fields:
+        public_key_pem: builtin:type:binary
+
+  rsa_signature:
+    type: builtin:type:record_mt
+    value:
+      uuid: 4a0483e0-883a-4c0a-96c1-ccdf2695ca5d
+      name: rsa_signature
+      base: null
+      fields:
+        signer_public_key_pem: builtin:type:binary
+        hash_algorithm: builtin:type:string
+        padding: builtin:type:string
+        signature: builtin:type:binary

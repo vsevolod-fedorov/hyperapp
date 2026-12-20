@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  inner_record:
+    type: builtin:type:record_mt
+    value:
+      uuid: d0c1c528-59da-4d93-8c02-da794662a5f3
+      name: inner_record
+      base: null
+      fields:
+        an_int: builtin:type:int

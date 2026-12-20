@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  defaults:
+    type: builtin:type:record_mt
+    value:
+      uuid: 90d31b7b-ff8f-47a0-9c1c-54edf8ad4705
+      name: defaults
+      base: null
+      fields:
+        label: builtin:type:string

@@ -3,8 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: prepare bootstrap YAML
-and typed caches (I2), then build the UUID-aware runtime loader first (I3).
+the remaining work and gives acceptance criteria. **Next: finish typed caches (I2), then build the UUID-aware runtime loader first (I3).
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -95,14 +94,16 @@ fixture parameter ``pick_refs`` in ``test_service``. No output is written.
 Session I2 — Prepare bootstrap YAML and typed caches
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. **Prepare the first type resources by hand.** Use the exact generated header
-   and inline UUIDs from the 17 production sidecars (8 files in ``base``, 9 in
-   ``rc``, 52 declarations). Include the YAML needed by test boots, including
-   ``base/test/test.types`` and ``rc/test/test_constructors.types``. Check keys,
-   names, references and IDs against the sources. Preserve existing signatures;
-   boot needs neither signatures nor sidecars. Keep the prepared files outside
-   live resource roots until the switch: the current loader rejects
-   ``*.t.resources.yaml``. Use them as the input for I3.
+1. **Bootstrap YAML.** `The prepared tree <../../bootstrap/>`_ mirrors
+   ``hyperapp/`` outside live resource roots. Use it for I3 and move the
+   files to their corresponding paths only in I4c. The 17 production files
+   (8 in ``base``, 9 in ``rc``) contain 52 declarations. Test boots add
+   ``base/test/test.types``, ``rc/test/test_constructors.types``, eight
+   modules nested under ``rc/test/resources`` and nine in ``boot/test/resources``.
+   Checked the generated header, keys, names, ordered fields, bases, references,
+   UUIDs and unchanged I1 signatures for all 80 declarations. The 17 re-exports
+   use `aliases <design.rst#type-module-compilation>`_; the 22 list and optional
+   helpers are ordinary local definitions. Neither gets an identity entry.
 2. **Separate typed Mosaic entries.** Verify distinct refs and decoded types for
    the same empty tuple with different explicit list types in either order,
    including incoming capsules. Retain the bool/int distinction. Check phony

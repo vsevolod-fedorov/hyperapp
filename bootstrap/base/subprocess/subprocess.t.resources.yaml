@@ -1,0 +1,12 @@
+# Automatically generated file. Do not edit.
+
+definitions:
+
+  worker_started_report:
+    type: builtin:type:record_mt
+    value:
+      uuid: 1e9178f1-b016-4424-b5eb-f2b97e2517fd
+      name: worker_started_report
+      base: null
+      fields:
+        process_id: builtin:type:int
