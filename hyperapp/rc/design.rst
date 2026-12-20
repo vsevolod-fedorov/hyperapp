@@ -83,6 +83,20 @@ may repeat an implicit alias only for the same provider. Several aliases may nam
 These rules ensure that a generated reference selects the same provider on reload. The
 ``equal_roots`` tests check the piece behind each import, including two aliases for one provider.
 
+``load_resources()`` returns ``LoadedResources(resources, sources, definitions)``.
+``resources`` maps qualified names (global project, module path tuple, local key) to resolved
+pieces, including builtins and type modules. ``sources`` maps pieces to source information.
+Equal pieces can have different names, so their source information cannot identify which
+name a reference selected.
+
+``definitions`` maps the qualified name of every YAML definition to a ``LoadedDefinition``,
+even if the value contains no references. Builtins and ``.types`` entries have no YAML
+definition. ``value`` is the decoded value before reference resolution.
+``references`` maps each original reference spelling in that value to the qualified name
+selected in the defining module. Repeated spellings share one entry; different aliases keep
+separate entries even when they name the same resource. The YAML ``type`` header and source
+file names are not value references (``boot/resource/test/test_resource_module_loader.py``).
+
 Module is imported by a job through an import recorder: imports not resolved yet are recorded,
 and give requirements (``code_req.dyn.py``, ``type_req.dyn.py``, ``boot_service_req.dyn.py``). Requirement prefix
 (``code``, ``tested.code``, ``htypes``, ``services``) is passed by registration, in ``job/worker_config.resources.yaml``.
@@ -265,7 +279,7 @@ is the provider's ``rc.path.Path``, and ``key`` is a nonempty, provider-local se
 the constructor kind where necessary. It is not a generated resource name. ``piece`` returns the concrete
 serializable payload; its type is registered with ``rc_constructor_creg`` to a pure ``from_piece`` actor.
 The actor reconstructs a ``Constructor`` with the same path, key and payload. Its
-``resource_roots(module)`` hook contributes zero or more pieces to the completed provider's file.
+``resource_roots(module)`` hook contributes zero or more pieces or named roots to the completed provider's file.
 
 The wire envelope ``constructor.constructor`` contains ``path``, ``key`` and the payload ref. Successful
 import and test result pieces carry ``constructors: ref list`` of these envelopes. Other result types have
@@ -535,6 +549,11 @@ Derive names through ``resource_name_creg`` in the defining file's context, incl
 attributes. Follow every reference, even if the naming actor doesn't use it
 (``base/test/test_resource_name.py``).
 
+``NamedRoot(name, piece)`` supplies the local name directly. The namer still places the piece,
+visits its children and checks collisions. Two names for the same piece in one file are an
+error; other files can name it independently. This lets a constructor name an instance of a
+newly generated type without installing a type-specific actor in a shared naming registry.
+
 RC's generated ``record_mt`` roots currently represent service types, named ``<name>.service.t``
 by ``service_constructor.dyn.py``. The standard record resource format supplies ``module_name`` from the
 file stem on load, so constructors use the provider's module name. Base and field type references
@@ -553,8 +572,40 @@ In `output_recovery <test/resources/output_recovery/>`_ a failed consumer retain
 to a root its provider no longer emits. The runtime loader rejects that combination, but RC
 can rebuild the repaired consumer and the resulting files load together.
 
-Planned services, fixtures and actors
-+++++++++++++++++++++++++++++++++++++
+Object services
++++++++++++++++
+
+The worker's production marker registry binds ``service`` to ``service_marker`` in
+``service_constructor.dyn.py``. Both ``@mark.service`` and ``@mark.service()`` declare a
+synchronous zero-argument free function at import time and return it unchanged. Calling it from
+Python is an ordinary function call. Options, methods, parameters (even optional ones), coroutines
+and generators are unsupported (``unsupported_services``). As at ``commands-1``, a declaration
+with no parameters needs no test to establish its binding. It needs no configuration controller.
+
+The collector serializes the provider Path and function name. ``ServiceConstructor.from_piece``
+restores the key ``service:<name>``. Given the completed module, the constructor emits:
+
+* the function attribute, named by the ordinary attribute naming actor;
+* the empty record ``<name>.service.t`` and its instance ``<name>.service``;
+* ``<name>.service-actor``, a ``system.service_actor`` with that attribute and the loaded
+  ``system/adapter:service_object.adapter``. The actor and instance are named roots.
+
+The workspace project must make the base system and adapter resources visible. Declaration
+does not run the body or infer imports from source. In ``object_services``, ``objects`` binds
+``htypes.settings.defaults`` at module scope and emits two services without tests. The same
+lookup inside ``observed`` is recorded when its local test calls the function. ``unseen`` has
+only the namespace import and no test: its YAML lacks the type, and calling it would require
+that missing import. Move such lookups to module scope or exercise them in a local test.
+
+``test/service_runtime.py`` starts from a fresh interpreter, loads the ordinary base and workspace
+resources and builds an in-memory ``system_config`` from the reloaded service types and actors.
+``setup_system`` invokes the selected implementation lazily and caches the result once per subsystem.
+The tests check implementation selection, repeated lookup and a child subsystem with a fresh cache,
+after exact YAML comparison and a second compilation with one and four workers. Generating the
+registration layer itself is S5b.
+
+Planned service configuration, fixtures and actors
+++++++++++++++++++++++++++++++++++++++++++++++++++
 
 The following contracts apply to the remaining migration stages. The behavioral reference for services,
 fixtures and actors is ``132c95d88``; they will use this compiler's targets, job subsystem and runtime resource
@@ -567,23 +618,17 @@ files valid.
 Services and configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* Start with synchronous, zero-argument object services. ``@mark.service`` and ``@mark.service()``
-  return the original function. Emit the attribute, service type and instance, an actor with its object
-  adapter, and a registration in the project's service registry. Declaration does not invoke the
-  function. These services can be emitted without tests, under the usual module import rules:
-  to include a type such as ``htypes.settings.defaults``, look it up at module scope or exercise
-  the lookup in a local test. Importing the ``htypes`` namespace alone does not record the type.
-* Index manual providers from runtime resources and configuration, not from hand-written
-  probe wrappers. Use provider Paths;
-  distinguish missing, ambiguous and known-but-not-ready providers. Check the runtime
-  registration key as well: distinct Paths can yield equal service types. Independent
-  providers used together must not silently replace each other when layers are merged.
+* Emit project registrations for `Object services`_ and specify how the application combines
+  them with manual layers. Discover manual providers from runtime registrations, including
+  files without module targets. Distinguish provider Path and key, visible name and runtime
+  type. Independent providers must not silently replace each other when layers are merged.
 * Service parameter binding, object versus factory inference, name lookup and retry policy belong to
   concrete services, not generic probes. Keep application configuration dependencies separate from
   Python imports: ``services.*`` continues to mean boot services. Attribute discoveries to the provider
-  across retries. A lookup stays pending while an unfinished import or retry could supply
-  a missing provider or make the match ambiguous. Services needing no tests can still
-  complete. Equivalent call bindings, including different call syntax, agree;
+  across retries. Distinguish known-but-not-ready providers from missing ones. A lookup stays
+  pending while an unfinished import or retry could supply a missing provider or make the
+  match ambiguous. Services needing no tests can still complete. Equivalent call bindings,
+  including different call syntax, agree;
   contradictory final bindings fail. Check default and keyword behavior against the reference.
 * Dependent jobs can use a completed provider before the project writes any files. The master
   builds its resources and registrations in memory from the final module and accepted constructors.
