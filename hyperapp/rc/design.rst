@@ -150,14 +150,22 @@ Persistent type identity (planned)
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
-can move to a renamed module or be copied to another project and still match the original.
+can move between directories or be copied to another project and still match the original.
 Neither the current location nor the contents of the declaration distinguish these cases.
 
-Give each independent record or exception declaration a permanent UUID. Equality requires
-the same kind, UUID and structure. Keeping the UUID but changing the fields does not make
-the versions interchangeable. Module and type names serve lookup and display. A service
-type follows the same rule as any other record. There is no pre-UUID wire compatibility
-requirement. The following design is proposed; the open choices are listed below.
+**One UUID denotes one immutable declaration.** This includes the kind (record or
+exception), module name (file stem), type name, base, and ordered field names and types.
+Developers must keep these intact. No rename, field edit or change of ancestry is
+permitted under an existing UUID. Declare a new type with a new UUID instead.
+Services follow the same rule. Directory and project names, import aliases and YAML
+reference spellings are not part of the declaration. No pre-UUID wire compatibility
+is required.
+
+Reject a mismatch as soon as it is known, even if neither type is used or registered.
+RC must identify a detected rename as an error, never silently allocate a replacement.
+Report the UUID, the original and conflicting names and locations when known, and
+what differs. Identical copies are valid. A different definition with that UUID is
+a fatal error, not another version that can coexist or be selected by layer order.
 
 Why the runtime must change
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -178,18 +186,23 @@ name nor a central allocation service should be necessary.
 Runtime types and values
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-* Use the same immutable comparison key for equality and hashing: kind, UUID, base type
-  (or none), and the ordered pairs of declared field names and types. Compare the base
-  and field types recursively by equality, never by their content refs. Two different
-  empty bases give different ancestry even when the flattened fields match. Keep the
-  flattened mapping for construction and codecs; freeze a copy rather than hashing a
-  mapping the caller can still change. Keep sorting independent of comparing arbitrary
-  Python type objects or ``None`` to a base. Python hashes are never persistent IDs.
+* Validate declarations before comparing values. Keep a UUID-to-declaration map per
+  boot, shared by resource loading and animation, and check RC's generated declarations
+  against the same inputs on the master. Compare resolved base and field identities,
+  including builtin symbols and list/optional nesting. Two different empty bases give
+  different ancestry even with the same flattened fields. Check each referenced
+  declaration in its own right. Reject a conflicting description before caching a
+  type, decoding its instances or publishing output. Include incoming bundle types;
+  validate what is known on receipt and check dependencies as they become available.
+* Once validated, the UUID suffices for equality and hashing of declared types.
+  Keep the original declared fields separate from the flattened field mapping used
+  for construction and codecs. Freeze both; no mutation after validation. Keep
+  sorting independent of Python type objects. Python hashes are never persistent IDs.
 * Today ``TRecord`` compares module, name and flattened fields; ``TException`` omits
   the module. Both walk the base chain by object identity. Instead compare each ancestor
   by type equality. Keep exact-type tests (``is_record`` and expected capsule types)
   distinct from accepting subclasses. Record tuples include ``_t`` and exception values
-  compare their ``_t`` and fields, so equal values of renamed types can be dictionary
+  compare their ``_t`` and fields, so equal values of unchanged copies can be dictionary
   keys without making two independent zero-field values equal.
 * Keep primitives and the built-in protocol vocabulary fixed. ``TList`` and ``TOptional``
   are structural over their operand, even when given a local alias. No ID for an import,
@@ -218,25 +231,18 @@ the fields in order; ``make_capsule`` includes the type ref, and ``make_ref`` ha
 whole capsule. The bundler must send the descriptions needed to decode a value in a
 fresh boot, without access to sidecars. Keep the existing ref algorithm.
 
-**Open: must re-encoding after a rename yield the same ref?** Proposed: retain names in
-the wire description. An old UUID-bearing ``orders.Invoice(42)`` still decodes, validates
-and dispatches as ``billing.Bill(42)``. The original ref still addresses its original
-capsule. Saving the renamed value may produce a different ref, including when a nested
-type is renamed. A dictionary keyed by value can find the old entry; one keyed by ref
-cannot assume that. Stable refs would require moving display names out of the hashed
-graph, including base and field descriptions, and supplying names separately to workers,
-the resource namer and diagnostics. Do not ignore bytes when computing a content ref.
-
-With names retained, distinguish three uses of a type:
+Keep names in the serialized description. An unchanged copy or directory move
+preserves the type description and its ref, given the same encoding. A rename
+under the original UUID must fail before there can be two valid descriptions.
+This removes the need to transport display names separately.
 
 * Dispatch and service instance reuse use semantic equality. ``setup_system`` must still
   isolate each subsystem. Do not change the generic service cache to Python identity.
-* Reverse conversion must recover the particular wire description. ``CachedCodeRegistry``
-  currently indexes hashable actors by equality. In ``PyObjRegistry`` remember the
-  exact animated type object, including list and optional wrappers, and retain it for
-  the lifetime of that reverse entry. Do not silently substitute an equal actor from
-  another boot. Keep forward reuse of an identical meta piece. Keep CDR decoders tied
-  to the actual type they construct, even when another boot has an equal type.
+* ``CachedCodeRegistry`` indexes hashable actors by equality. For validated types,
+  equal actors now have one wire description. Test that ``PyObjRegistry`` reverses
+  them to that description, including list and optional wrappers. Keep forward reuse
+  of an identical meta piece. Keep CDR decoders tied to the actual type they construct,
+  even when another boot has an equal type.
 * ``Mosaic`` currently checks ``(piece, type(piece))`` before considering an explicit
   type. Cache by the selected wire type as well as value; use the same key on put and
   capsule registration. Handle the phony bootstrap entry without recursively asking for
@@ -247,21 +253,35 @@ With names retained, distinguish three uses of a type:
 Source identities
 ~~~~~~~~~~~~~~~~~
 
-Keep a version-controlled sidecar per resource module, a flat mapping from local type resource
-key to UUID. For example, ``widget.identities.yaml`` can contain::
+Keep a version-controlled sidecar per resource module, keyed by local type resource
+key. A UUID alone detects conflicts between two available declarations but cannot
+detect an in-place edit after the original disappears. The allocation tool must
+also record a fingerprint of the declaration. Keep the original names for explicit
+rename diagnostics. For example, ``widget.identities.yaml`` could contain
+(fingerprint abbreviated)::
 
-  widget.t: 247bfb46-94ad-46c1-9435-a57c2096ef44
-  widget.service.t: 8fae8637-15f8-4c7a-9532-6404f3af928b
+  widget.service.t:
+    uuid: 8fae8637-15f8-4c7a-9532-6404f3af928b
+    module: widget
+    name: widget
+    signature: "..."
 
-The keys locate the entries, not the types' runtime identities. ``widget.dyn.py`` and its
-generated ``widget.resources.yaml`` use the same sidecar. A manual ``widget.resources.yaml``
-uses that convention too. ``widget.types`` defines a separate module ``widget.t``, so its
+Fingerprint the kind, names, base and ordered fields using resolved type IDs and structural
+wrappers. Use a fixed canonical encoding independent of source spelling, formatting,
+paths and Python hashes. Compare names directly for rename diagnostics. Never update
+this baseline to match an edited declaration. No local check can recover history
+if both the declaration and its baseline are replaced. The UUID contract remains
+the developer's responsibility.
+
+The keys locate the entries, not the types' runtime identities. RC uses this sidecar for
+``widget.dyn.py``. A manual ``widget.resources.yaml`` uses that convention too.
+``widget.types`` defines a separate module ``widget.t``, so its
 sidecar is ``widget.t.identities.yaml``, keyed by local declaration name. Imports and aliases
 reuse the original type. Instances and actors do not get type IDs.
 
 Tooling assigns IDs; developers do not write them in decorators or type declarations.
-Move or copy the sidecar with the module to preserve identity. For a single declaration,
-transfer its entry, changing the local key if necessary. Allocate a fresh ID for an independent
+Move or copy the sidecar with the unchanged module to preserve identity. A YAML key
+may change independently of the declared name. Allocate a fresh ID for an independent
 copy. Sidecars are source inputs: deleting generated resources must never delete or regenerate
 them. A missing entry alone cannot distinguish a new declaration from a forgotten move.
 
@@ -279,13 +299,15 @@ Proposed workflow:
 * Normal boot and compilation only read identities. A separate check lists missing,
   unused and orphaned entries together with file, local key and suggested repair.
   Reject malformed mappings, repeated keys before YAML can collapse them, invalid
-  UUIDs and conflicting declarations. Report shared UUIDs with their locations for
-  review; intentional copies are legal. Different schemas under one ID remain unequal.
+  UUIDs and conflicting declarations. Reject a changed name or signature against
+  the sidecar even on a clean build with no other copy. Reject conflicting copies
+  even when each matches its own sidecar.
 * An explicit allocation command assigns random UUIDs once to confirmed new keys.
   Show the proposed changes before writing; preserve existing IDs, validate the whole
   plan first, replace each changed file atomically and make a second run a no-op.
-  Require a decision on possible moves before bulk allocation. Never infer a rename
-  from shape, silently prune unused keys or reuse a retired key for a new declaration.
+  If a name change also changes the lookup key, report the missing and unused entries
+  together. Do not guess which declarations correspond from shape, silently prune
+  unused keys or reuse a retired key for a new declaration.
   Support transferring, sharing and forking a single entry. A deleted sidecar with
   no surviving evidence of the original needs recovery from version control.
 * Inventory static inputs without booting the projects being repaired. The existing
@@ -306,15 +328,60 @@ child such as ``common.service.t`` in ``multiple_roots`` needs an entry even whe
 constructor returns it as an explicit root. Equal repeated requests for that declaration
 share the entry; a different definition claiming the same output key is still an error.
 
-**Open: where does runtime reload get a generated ID?** Proposed: emit the IDs of
-locally defined types in a ``type_ids`` mapping alongside ``definitions`` in generated
-YAML. Reuse the sidecar mapping format and validate against the actual placed pieces.
-The loader uses this snapshot for generated declarations and the adjacent sidecar for
-manual ones. RC reads only the source sidecar, never that snapshot. If the source ID
-changes from A to B and compilation fails, the retained file still declares A. This
-does not freeze imported resources. Reading the sidecar for both is simpler, but
-would reinterpret old output as B and require shipping the generated module's sidecar.
-Use one source per mode; no fallback to previous output or to a missing UUID.
+**Open: where does runtime reload get a generated ID?** In both cases RC reads
+the sidecar, checks the declaration and ignores any previous generated YAML. The
+choice concerns loading ``objects.resources.yaml`` after RC has finished.
+
+* **Snapshot:** RC emits the local key-to-UUID mapping alongside ``definitions``.
+  The runtime reads those IDs for generated declarations even if the source sidecar
+  is absent or newer. This pins the IDs of the last successful output. It does not
+  pin the application: ``PythonModuleResourceType.resolve`` still reads the current
+  ``objects.dyn.py`` and external references still resolve against current inputs.
+* **Sidecar only:** manual and generated records use the same loader and validation.
+  Ship the matching sidecar with the module. A missing entry or mismatched name or
+  signature makes the output unloadable. If a developer forks an unchanged type
+  with a fresh UUID at the same key, the old YAML will now load under the new ID.
+  There is no copy of the old UUID in it to detect that change.
+
+For example, ``primary.service.t`` is A in a successful build. An independent fork
+retains the name and fields but gets B. The next build fails. The snapshot still
+loads A; sidecar-only loads B. This is a new identity, not a permitted edit to A.
+Choose one authority for runtime loading, never a fallback between the two.
+
+Runtime packaging options (open)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Embedding IDs in generated YAML alone leaves ``.types`` and handwritten YAML
+dependent on their sidecars. In particular, ``base`` and ``rc`` must boot from
+source without any generated resources. Distinguish running from a checkout
+from distributing an application:
+
+* **Source tree:** read adjacent sidecars for every declaration. The existing
+  workspace reader already collects these files. Packaging the whole tree in an
+  archive hides the file count but still requires matching source and metadata.
+* **Packaged resource tree:** collect the validated declarations into one index
+  inside the package or its project metadata, keyed by project, path and local
+  key. Preserve fingerprints to detect mismatched files. Build the index from
+  one successful input/output set; do not generate it back into the source tree.
+  This retains file-based lookup and requires a packaging step.
+* **Self-describing resource files:** embed identity data in each packaged module.
+  Generated YAML is straightforward. Handwritten YAML needs an exported copy,
+  and ``.types`` needs a representation for embedded IDs or another compiled
+  representation. Avoid rewriting the developer's sources or violating the
+  reserved ``.t`` resource location.
+* **Application bundle:** resolve from source once and ship the entry point's
+  reachable capsules. The subprocess path already sends a bundled main function
+  and starts from ``boot_services`` plus ``register_bundle`` in ``mp_main.py``.
+  With UUID-bearing meta pieces the receiving process needs neither sidecars nor
+  a type index. A distributable application would still need a launcher, Python
+  dependencies and roots for dynamically selected resources. Test completeness
+  without the workspace, including configuration and imports, and exclude
+  machine-specific source-path associations from reproducible packages.
+
+Proposed starting point: use sidecars for source-tree boots and existing bundles
+for subprocesses. Decide separately whether applications need a distributable
+bundle or a file tree that supports lookup by arbitrary resource name. Neither
+format should allocate IDs or permit conflicting type descriptions.
 
 Boot services
 +++++++++++++
@@ -811,12 +878,12 @@ Keep the following questions separate:
   candidate targets after overrides. Two unrelated ``widget`` declarations are
   ambiguous by name but usable together by type. Aliases for the same provider
   do not add candidates. No match is different from a known failed target.
-* **What will the runtime merge?** Compare actual animated types across the whole
-  composition, including registrations under different names. Do not compare
-  just UUIDs: two incompatible versions can have the same ID. Retain the selected
+* **What will the runtime merge?** Compare the validated animated types. UUID
+  conflicts have already failed before provider selection. Retain the selected
   qualified names for diagnostics even when the runtime keys compare equal.
 
-**Open: who may replace an implementation?** Proposed: reject duplicate registration
+**Open: who may replace an implementation of an unchanged type?** This concerns
+different actors, not different names, bases or fields. Proposed: reject duplicate registration
 of one definition within a layer. A later layer explicitly referencing that same
 definition can replace its actor. If two locations carry an intentional copy and
 each registers its own implementation, there is only one runtime slot. Diagnose
