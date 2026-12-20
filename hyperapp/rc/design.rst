@@ -786,13 +786,51 @@ discoveries in their tests cannot change what it publishes.
 A compiler-owned configuration may have no source file; this does not make arbitrary orphaned generated
 files valid.
 
+Service provider targets (planned)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+After persistent type identity, discover application services while constructing the
+target graph. A post-build scan cannot give a job a dependency. S5a needs only a
+resolved manual target and a compiled target depending on the completed module.
+S5b consumes these targets for registrations. Job requirements, partial readiness
+and retry decisions belong to S6b.
+
+Keep the following questions separate:
+
+* **Where is the service declared?** For a manual registration use the qualified
+  type definition selected by the registration; for a compiled one use the accepted
+  constructor's Path and key. Neither a content ref nor a display name identifies
+  the declaration. Preserve the layer choosing the implementation as well.
+* **Which implementation is visible here?** Proposed active layers are the root
+  ``config:config`` system configurations of direct imports (once each in first
+  alias order), then the local one, with compiled contributions in their owning
+  projects. Loading a worker or subprocess config does not activate it. A local
+  replacement needs its own registration target in the replacing project; the
+  imported target must still serve other consumers.
+* **What can a caller request by name?** Map each visible service type name to
+  candidate targets after overrides. Two unrelated ``widget`` declarations are
+  ambiguous by name but usable together by type. Aliases for the same provider
+  do not add candidates. No match is different from a known failed target.
+* **What will the runtime merge?** Compare actual animated types across the whole
+  composition, including registrations under different names. Do not compare
+  just UUIDs: two incompatible versions can have the same ID. Retain the selected
+  qualified names for diagnostics even when the runtime keys compare equal.
+
+**Open: who may replace an implementation?** Proposed: reject duplicate registration
+of one definition within a layer. A later layer explicitly referencing that same
+definition can replace its actor. If two locations carry an intentional copy and
+each registers its own implementation, there is only one runtime slot. Diagnose
+the competing registrations when composing them, naming both definitions and layers.
+To override, register against the original definition instead of another copy.
+Merely loading copies is valid. Last-layer-wins for every equal key is simpler and
+matches raw dictionary updates, but would silently accept an accidentally copied ID.
+This is RC policy; a raw ``setup_system`` call has no source provenance.
+
 Services and configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * Emit project registrations for `Object services`_ and specify how the application combines
-  them with manual layers. Discover manual providers from runtime registrations, including
-  files without module targets. Distinguish provider Path and key, visible name and runtime
-  type. Independent providers must not silently replace each other when layers are merged.
+  them with manual layers. Use `Service provider targets (planned)`_ for selection.
 * Service parameter binding, object versus factory inference, name lookup and retry policy belong to
   concrete services, not generic probes. Keep application configuration dependencies separate from
   Python imports: ``services.*`` continues to mean boot services. Attribute discoveries to the provider

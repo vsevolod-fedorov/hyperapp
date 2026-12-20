@@ -182,24 +182,47 @@ Review the type and wire contract separately from provider selection.
 S5a — Service provider targets
 ++++++++++++++++++++++++++++++
 
-Register service targets in the owning project during graph construction and
-discovery so jobs can eventually depend on them. Define the active manual layers.
-A valid manual registration resolves immediately, even when its configuration
-file has no module target. For a compiled service, create the target when its
-constructor is accepted. Depend on its ``CompiledModuleTarget`` so a failed
-module cannot supply a usable service.
+Confirm the `layer and override rules <design.rst#service-provider-targets-planned>`_
+after I5. Keep graph readiness separate from publishing project output. Do not
+replay the old index or make a second pass that rediscovers the same providers.
 
-For each consumer project, map visible names to candidate targets. Keep the
-definition Path and key separate from the runtime type and the layer selecting
-the actor. A local override must not mutate the imported target. Derive the
-published provider snapshot from the targets, respecting project output checks.
-Target readiness must not depend on writing the project's files.
+Session P1 — Create targets during discovery
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Verify target identity across aliases and repeated discoveries, immediate manual
-resolution, compiled target dependencies and failure propagation. Check missing
-and ambiguous bare names, duplicate manual registrations, independent typed
-registrations and explicit overrides. Specify how to diagnose competing
-registrations for intentional copies of one type.
+1. **Resolve manual registrations at graph construction.** Keep ``LoadedResources``
+   through ``_load_inputs``. Follow the active configuration to ``service_creg``
+   and its typed entries using each defining module's own reference map. Validate
+   the type and actor before animation. Register immediately resolved targets in
+   the registering project, keyed by layer and selected definition, even without
+   module targets. Verify equal registries with different relative names, aliases,
+   inactive layers, a bare unregistered type, duplicate entries and invalid type
+   columns that must not execute application code. Fail only the owning project
+   for invalid registrations; expose no partial layer.
+2. **Attach compiled targets at constructor acceptance.** Use one master operation
+   for import and test results after classification and exclusion of test-module
+   declarations. Prepare the whole batch before changing the graph. Use direct
+   module dependencies and the constructor identity. Reuse the same service type,
+   instance and actor construction as output. Verify exactly one target across
+   rediscovery, no targets from rejected batches, and failed or cyclic module
+   dependencies blocking service use. Check state before output, with controlled
+   result orders. A target result logged via ``mosaic.put`` must be a piece.
+
+Session P2 — Select and publish providers
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Map consumer names to candidate targets.** Preserve target identity across
+   aliases, local versus imported visibility and non-transitive imports. Verify
+   missing and ambiguous names, independent registrations with the same name,
+   explicit replacements in either order and competing copies with the same or
+   different names. Check that overriding ``pick_refs_cache`` leaves the original
+   target and another consumer's selection intact. Compare each selected actor
+   with the one invoked by the fresh runtime.
+2. **Publish the target-derived snapshot.** Keep manual availability independent
+   of generated files. Include compiled contributions only from successfully
+   published projects. Exercise failure during construction, naming and propagation
+   after a target has resolved. A failed consumer must not suppress a provider.
+   Compare the snapshot and actual selected actors across clean and repeated
+   builds with one and four workers. Leave generated registrations to S5b.
 
 S5b — Project configuration and replacement
 +++++++++++++++++++++++++++++++++++++++++++
