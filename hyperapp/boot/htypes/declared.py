@@ -25,6 +25,10 @@ class DeclaredType(Type):
     def identity(self):
         return self._identity_key[1]
 
+    @property
+    def is_reserved(self):
+        return ':' in self.identity
+
     def __str__(self):
         return self._label
 
