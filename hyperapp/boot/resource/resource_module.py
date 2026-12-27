@@ -2,7 +2,7 @@ import logging
 
 import yaml
 
-from ..htypes import exception_mt, record_mt
+from ..htypes import exception_mt, record_mt, validate_declared_identity
 from .source import ResourceModuleSource
 
 
@@ -22,13 +22,6 @@ def resource_module_path(project_name, file_path, ext):
         raise InvalidModuleName(
             f"{project_name}:{'/'.join(file_path)}: The .t suffix is reserved for type modules (.types)")
     return (*file_path[:-1], name)
-
-
-# Colons distinguish internal identities such as builtin:ref from declarations.
-def validate_declared_identity(value):
-    if not isinstance(value, str) or not value or ':' in value:
-        raise ValueError(f'Invalid declaration identity: {value!r}')
-    return value
 
 
 class _Definition:

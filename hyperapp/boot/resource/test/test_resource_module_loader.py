@@ -3,8 +3,9 @@ from textwrap import dedent
 
 import pytest
 
+from hyperapp.boot.htypes import validate_declared_identity
 from hyperapp.boot.resource.loader import LoadedDefinition
-from hyperapp.boot.resource.resource_module import InvalidModuleName, validate_declared_identity
+from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.resource_type import ResourceType
 from hyperapp.boot.resource.source import ResourceModuleSource
 from hyperapp.boot.resource.workspace import Project, Workspace

@@ -1,10 +1,15 @@
-# Prepared for the coordinated switch. The package exports change together
-# with the meta records, declaration validation and their producers.
 from hashlib import sha256
 
 from .exception import ExceptionTypeMixin
 from .htypes import Type, tBinary, tString
 from .record import RecordTypeMixin, RefFormat
+
+
+# Colons distinguish internal identities such as builtin:ref from declarations.
+def validate_declared_identity(value):
+    if not isinstance(value, str) or not value or ':' in value:
+        raise ValueError(f'Invalid declaration identity: {value!r}')
+    return value
 
 
 class DeclaredType(Type):
