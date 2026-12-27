@@ -275,8 +275,8 @@ Serialization and caches
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 Replace ``module_name`` with required ``uuid`` in ``record_mt`` and ``exception_mt``.
-Both descriptions contain ``uuid``, ``name``, ``base`` and ``fields``. A canonical
-UUID string uses the existing string coders. Validate at source and animation boundaries. The UUID
+Both descriptions contain ``uuid``, ``name``, ``base`` and ``fields``. The
+identity uses the existing string coders. Validate at source and animation boundaries. The UUID
 travels in the type description, once per description, not in every instance. CDR encodes
 the fields in order; ``make_capsule`` includes the type ref, and ``make_ref`` hashes the
 whole capsule. The bundler must send the descriptions needed to decode a value in a

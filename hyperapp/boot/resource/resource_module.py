@@ -2,6 +2,7 @@ import logging
 
 import yaml
 
+from ..htypes import exception_mt, record_mt
 from .source import ResourceModuleSource
 
 
@@ -23,6 +24,13 @@ def resource_module_path(project_name, file_path, ext):
     return (*file_path[:-1], name)
 
 
+# Colons distinguish internal identities such as builtin:ref from declarations.
+def validate_declared_identity(value):
+    if not isinstance(value, str) or not value or ':' in value:
+        raise ValueError(f'Invalid declaration identity: {value!r}')
+    return value
+
+
 class _Definition:
 
     def __init__(self, name, type_name, value):
@@ -35,6 +43,10 @@ class _Definition:
         # Look up the type only after every definition has been registered.
         resource_type = ctx.resource_type(self._type_name)
         try:
+            # record_def_mt does not yet include uuid, so decoding silently
+            # drops it. Validate supplied identities before decoding.
+            if resource_type.resource_t in (record_mt, exception_mt) and 'uuid' in self._value:
+                validate_declared_identity(self._value['uuid'])
             definition = resource_type.from_dict(self._value)
         except Exception as x:
             raise RuntimeError(f"{ctx!r}: Error resolving definition {self._name}: {x}") from x

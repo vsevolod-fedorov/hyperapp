@@ -4,7 +4,7 @@ from textwrap import dedent
 import pytest
 
 from hyperapp.boot.resource.loader import LoadedDefinition
-from hyperapp.boot.resource.resource_module import InvalidModuleName
+from hyperapp.boot.resource.resource_module import InvalidModuleName, validate_declared_identity
 from hyperapp.boot.resource.resource_type import ResourceType
 from hyperapp.boot.resource.source import ResourceModuleSource
 from hyperapp.boot.resource.workspace import Project, Workspace
@@ -34,6 +34,33 @@ def test_service_before_its_type(loader, pyobj_creg):
     resources = loader({'proj': 'forward_type'}).resources
     service_t = pyobj_creg.animate(resources['proj', ('sample',), 'clock.service.t'])
     assert resources['proj', ('sample',), 'clock.service'] == service_t()
+
+
+def test_preserve_declaration_identity():
+    identity = 'Widget-A'
+    assert validate_declared_identity(identity) == identity
+
+
+@pytest.mark.parametrize('uuid', [
+    'builtin:ref',
+    'definition:150dda45-85b1-4bef-8b64-f40335e8dd14',
+    'other:widget',
+    '""',
+    'null',
+    ])
+def test_invalid_declaration_identity(loader, tmp_path, uuid):
+    (tmp_path / 'sample.resources.yaml').write_text(dedent(f"""\
+        definitions:
+          ref.t:
+            type: builtin:type:record_mt
+            value:
+              uuid: {uuid}
+              name: ref
+              base: null
+              fields: {{}}
+        """))
+    with pytest.raises(RuntimeError, match='ref.t: Invalid declaration identity'):
+        loader({'proj': tmp_path})
 
 
 def test_resolve_local(web, loader):
