@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
@@ -80,7 +81,7 @@ def test_resolve(mosaic, pyobj_creg, resource_type_producer, init):
     resource_type = resource_type_producer(resource_t)
 
     sample_base = record_mt(
-        module_name='sample_base_module_name',
+        uuid=str(uuid4()),
         name='sample_base_name',
         base=None,
         fields=(),
@@ -116,7 +117,7 @@ def test_resolve(mosaic, pyobj_creg, resource_type_producer, init):
 def test_reverse_resolve(mosaic, pyobj_creg, resource_type_producer, init):
     resource_type = resource_type_producer(record_mt)
     names = {
-        'base.t': mosaic.put(record_mt('other', 'base', None, ())),
+        'base.t': mosaic.put(record_mt(str(uuid4()), 'base', None, ())),
         'builtin:type:int': pyobj_creg.actor_to_ref(tInt),
         None: None,
         }

@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -36,7 +37,7 @@ def test_parameterized_decoration_is_noop(module):
 
 
 def test_string_and_type_parameters_are_noop_decorators(module):
-    marker_type = TRecord('test_mark', 'marker_param', {})
+    marker_type = TRecord(str(uuid4()), 'marker_param', {})
 
     @module.mark.marker('service')
     def string_parameterized():

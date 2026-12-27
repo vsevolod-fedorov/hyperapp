@@ -165,6 +165,13 @@ def test_resolve_builtin_type(pyobj_creg, resources_dir, loader):
     assert loaded.sources[piece] == ('a-project', ('sample.t',), TextSource(source_text))
 
 
+def assert_root_type(t, kind, name, fields):
+    assert isinstance(t, kind)
+    assert t.name == name
+    assert t.base is None
+    assert t.declared_fields == fields
+
+
 def test_types(pyobj_creg, loader):
     dir = 'types'
     resources = loader({'a-project': dir}).resources
@@ -181,17 +188,17 @@ def test_types(pyobj_creg, loader):
     assert third.base is second
     assert third.declared_fields == {'datetime_field': tDateTime}
     assert list(third.fields) == ['int_field', 'string_field', 'datetime_field']
-    assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_ref'])
-            == TRecord('module_2', 'record_with_ref', {'ref_field': ref_t}))
-    assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_opt_ref'])
-            == TRecord('module_2', 'record_with_opt_ref', {'opt_ref_field': TOptional(ref_t)}))
 
-    assert (pyobj_creg.animate(resources['a-project', ('module_1.t',), 'empty_record_1'])
-            == TRecord('module_1', 'empty_record_1'))
-    assert (pyobj_creg.animate(resources['a-project', ('module_2.t',), 'empty_record_2'])
-            == TRecord('module_2', 'empty_record_2'))
-    assert (pyobj_creg.animate(resources['a-project', ('module_1.t',), 'empty_record_1'])
-            != pyobj_creg.animate(resources['a-project', ('module_2.t',), 'empty_record_2']))
+    with_ref = pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_ref'])
+    with_opt_ref = pyobj_creg.animate(resources['a-project', ('module_2.t',), 'record_with_opt_ref'])
+    assert_root_type(with_ref, TRecord, 'record_with_ref', {'ref_field': ref_t})
+    assert_root_type(with_opt_ref, TRecord, 'record_with_opt_ref', {'opt_ref_field': TOptional(ref_t)})
+
+    empty_1 = pyobj_creg.animate(resources['a-project', ('module_1.t',), 'empty_record_1'])
+    empty_2 = pyobj_creg.animate(resources['a-project', ('module_2.t',), 'empty_record_2'])
+    assert_root_type(empty_1, TRecord, 'empty_record_1', {})
+    assert_root_type(empty_2, TRecord, 'empty_record_2', {})
+    assert len({first, second, third, with_ref, with_opt_ref, empty_1, empty_2}) == 7
 
 
 def test_same_instance(pyobj_creg, loader):
@@ -237,5 +244,6 @@ def test_exception(pyobj_creg, loader):
     assert second.base is first
     assert second.declared_fields == {'string_field': tString}
     assert list(second.fields) == ['int_field', 'string_field']
-    assert (pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'empty_exception'])
-            == TException('exceptions', 'empty_exception', {}))
+    empty = pyobj_creg.animate(resources['a-project', ('exceptions.t',), 'empty_exception'])
+    assert_root_type(empty, TException, 'empty_exception', {})
+    assert len({first, second, empty}) == 3

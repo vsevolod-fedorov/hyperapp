@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from hyperapp.boot.htypes import (
     TOptional,
     TList,
@@ -38,7 +40,7 @@ def test_list():
 
 
 def test_record():
-    t = TRecord('pick_refs_tests', 'test_record', {
+    t = TRecord(str(uuid4()), 'test_record', {
         'some_string': tString,
         'some_ref': ref_t,
         })
@@ -49,7 +51,7 @@ def test_record():
 
 
 def test_one_field_record():
-    t = TRecord('pick_refs_tests', 'test_one_field_record', {
+    t = TRecord(str(uuid4()), 'test_one_field_record', {
         'some_ref': ref_t,
         })
     picker = pick_refs._type_to_picker(t)
@@ -59,7 +61,7 @@ def test_one_field_record():
 
 
 def test_exception():
-    t = TException('pick_refs_tests', 'test_exception', {
+    t = TException(str(uuid4()), 'test_exception', {
         'some_string': tString,
         'some_ref': ref_t,
         })
@@ -72,7 +74,7 @@ def test_exception():
 def test_combined():
     opt_t = TOptional(ref_t)
     list_t = TList(ref_t)
-    t = TRecord('pick_refs_tests', 'test_composite_record', {
+    t = TRecord(str(uuid4()), 'test_composite_record', {
         'some_opt': opt_t,
         'some_list': list_t,
         })
@@ -87,7 +89,7 @@ def test_combined():
 def test_service(pick_refs):
     opt_t = TOptional(ref_t)
     list_t = TList(ref_t)
-    t = TRecord('pick_refs_tests', 'test_service_record', {
+    t = TRecord(str(uuid4()), 'test_service_record', {
         'some_opt': opt_t,
         'some_list': list_t,
         })

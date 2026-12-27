@@ -1,12 +1,13 @@
 import logging
 from pathlib import Path
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
-from hyperapp.boot.htypes import tInt, tString, TOptional, TList, TRecord
+from hyperapp.boot.htypes import tInt, tString, TOptional, TList
 from hyperapp.boot.htypes.meta_type import builtin_mt, optional_mt, list_mt, field_mt, record_mt
-from hyperapp.boot.htypes.partial import partial_param_t, partial_t
+from hyperapp.boot.htypes.partial import partial_def_t, partial_param_def_t, partial_param_t, partial_t
 
 log = logging.getLogger(__name__)
 
@@ -35,24 +36,23 @@ def test_definition_type_partial(resource_type_producer, init):
     resource_t = partial_t
     resource_type = resource_type_producer(resource_t)
     log.info("definition_t: %r", resource_type.definition_t)
-    assert resource_type.definition_t == TRecord('builtin', 'partial_def', {
-        'function': tString,
-        'params': TList(TRecord('builtin', 'partial_param_def', {
-            'name': tString,
-            'value': tString,
-            })),
-        })
+    definition = resource_type.definition_t
+    assert definition is partial_def_t
+    assert list(definition.fields.items()) == [('function', tString), ('params', TList(partial_param_def_t))]
+    param = definition.fields['params'].element_t
+    assert param is partial_param_def_t
+    assert list(param.fields.items()) == [('name', tString), ('value', tString)]
 
 
 @pytest.fixture
 def a_record_t(pyobj_creg, mosaic, init):
     ref_mt = builtin_mt('ref')
     ref_opt_mt = optional_mt(mosaic.put(ref_mt))
-    base_record_mt = record_mt('a_module', 'base_record', base=None, fields=(
+    base_record_mt = record_mt(str(uuid4()), 'base_record', base=None, fields=(
         field_mt('a_ref_opt', mosaic.put(ref_opt_mt)),
         ))
     ref_list_mt = list_mt(mosaic.put(ref_mt))
-    a_record_mt = record_mt('a_module', 'a_record', base=mosaic.put(base_record_mt), fields=(
+    a_record_mt = record_mt(str(uuid4()), 'a_record', base=mosaic.put(base_record_mt), fields=(
         field_mt('a_ref_list', mosaic.put(ref_list_mt)),
         ))
     return  pyobj_creg.animate(a_record_mt)
@@ -261,12 +261,12 @@ def test_resolve_definition_empty_inherited_record(pyobj_creg, mosaic, resource_
     string_mt = builtin_mt('string')
     ref_mt = builtin_mt('ref')
     ref_list_mt = list_mt(mosaic.put(ref_mt))
-    base_record_mt = record_mt('a_module', 'base_record', base=None, fields=(
+    base_record_mt = record_mt(str(uuid4()), 'base_record', base=None, fields=(
         field_mt('a_string', mosaic.put(string_mt)),
         field_mt('a_ref', mosaic.put(ref_mt)),
         field_mt('a_ref_list', mosaic.put(ref_list_mt)),
         ))
-    a_record_mt = record_mt('a_module', 'a_record', base=mosaic.put(base_record_mt), fields=())
+    a_record_mt = record_mt(str(uuid4()), 'a_record', base=mosaic.put(base_record_mt), fields=())
     a_record_t = pyobj_creg.animate(a_record_mt)
     resource_type = resource_type_factory(a_record_t)
     definition = resource_type.definition_t(
