@@ -12,13 +12,15 @@ def validate_declared_identity(value):
     return value
 
 
-class DeclaredType(Type):
+# Records and exceptions are nominal: equality depends on kind and identity,
+# so matching names and fields alone don't make two types equal.
+class NominalType(Type):
 
     def __init__(self, identity, name, fields=None, base=None, *, label=None):
         super().__init__(name)
         if not name or not name.isidentifier():
             raise ValueError(f'Invalid type name: {name!r}')
-        if base is not None and (not isinstance(base, DeclaredType) or base._kind != self._kind):
+        if base is not None and (not isinstance(base, NominalType) or base._kind != self._kind):
             raise TypeError(f'Invalid base for {name}: {base!r}')
         self._init_fields(fields, base)
         self._identity_key = (self._kind, identity)
@@ -44,15 +46,15 @@ class DeclaredType(Type):
         return hash(self._identity_key)
 
     def __eq__(self, other):
-        return isinstance(other, DeclaredType) and self._identity_key == other._identity_key
+        return isinstance(other, NominalType) and self._identity_key == other._identity_key
 
     def __lt__(self, other):
-        if not isinstance(other, DeclaredType):
+        if not isinstance(other, NominalType):
             return NotImplemented
         return self._identity_key < other._identity_key
 
     def __subclasscheck__(self, cls):
-        while isinstance(cls, DeclaredType):
+        while isinstance(cls, NominalType):
             if cls == self:
                 return True
             cls = cls.base
@@ -69,11 +71,11 @@ class DeclaredType(Type):
         return f'"{self._label}({fields})" % tuple(self)'
 
 
-class TRecord(RecordTypeMixin, DeclaredType):
+class TRecord(RecordTypeMixin, NominalType):
     _kind = 'record'
 
 
-class TException(ExceptionTypeMixin, DeclaredType):
+class TException(ExceptionTypeMixin, NominalType):
     _kind = 'exception'
 
 

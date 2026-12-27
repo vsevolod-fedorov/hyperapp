@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 
 from hyperapp.boot.htypes import TList, TOptional, tString
-from hyperapp.boot.htypes.declared import TException, TRecord, builtin_record, ref_t
+from hyperapp.boot.htypes.nominal import TException, TRecord, builtin_record, ref_t
 from hyperapp.boot.resource.definition_type import definition_type
 
 

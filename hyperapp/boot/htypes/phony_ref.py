@@ -1,4 +1,4 @@
-from .declared import ref_t
+from .nominal import ref_t
 
 
 def phony_ref(ref_id):

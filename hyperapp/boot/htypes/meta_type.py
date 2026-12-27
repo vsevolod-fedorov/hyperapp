@@ -1,7 +1,7 @@
 # meta type is type for storing types themselves as data
 
 from .htypes import tString, TOptional, TList
-from .declared import TRecord, TException, builtin_record, ref_t, validate_declared_identity
+from .nominal import TRecord, TException, builtin_record, ref_t, validate_declared_identity
 from .phony_ref import phony_ref
 
 
@@ -56,7 +56,7 @@ exception_mt = builtin_record('exception_mt', {
     })
 
 
-def _declared_from_piece(kind, piece, pyobj_creg):
+def _nominal_from_piece(kind, piece, pyobj_creg):
     identity = validate_declared_identity(piece.uuid)
     base = pyobj_creg.invite(piece.base) if piece.base is not None else None
     fields = {field.name: pyobj_creg.invite(field.type) for field in piece.fields}
@@ -64,11 +64,11 @@ def _declared_from_piece(kind, piece, pyobj_creg):
 
 
 def record_from_piece(piece, pyobj_creg):
-    return _declared_from_piece(TRecord, piece, pyobj_creg)
+    return _nominal_from_piece(TRecord, piece, pyobj_creg)
 
 
 def exception_from_piece(piece, pyobj_creg):
-    return _declared_from_piece(TException, piece, pyobj_creg)
+    return _nominal_from_piece(TException, piece, pyobj_creg)
 
 
 _meta_type_list = [

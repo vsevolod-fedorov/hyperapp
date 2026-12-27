@@ -1,5 +1,5 @@
 from .htypes import tString, tBinary, TList
-from .declared import builtin_record, ref_t
+from .nominal import builtin_record, ref_t
 
 
 capsule_t = builtin_record('capsule', {

@@ -157,7 +157,7 @@ typed Mosaic entries and exact expected-type checks. The resource codecs,
 ``.types`` reader and compiler still produce module-based descriptions and
 cannot yet supply these boot services with project declarations.
 
-`The UUID constructors <../boot/htypes/declared.py>`_ accept a string identity:
+`The UUID constructors <../boot/htypes/nominal.py>`_ accept a string identity:
 a declaration ID,
 ``builtin:<symbol>`` or ``definition:<source ID>``. Generate UUIDs by default,
 but accept any nonempty string without a colon in the ``uuid`` field. Colons
@@ -228,7 +228,7 @@ Runtime types and values
   reusable type, decoder or reverse mapping behind. A repaired build must work
   in the same boot without clearing previously validated identities. Persisting
   an independently validated sidecar on partial failure follows the rules below.
-* Once validated, the UUID suffices for equality and hashing of declared types.
+* Once validated, the UUID suffices for equality and hashing of nominal types.
   Treat field dictionaries passed to or returned by types as read-only after
   construction. The runtime relies on this convention rather than enforcing it.
   Derived records and exceptions do not redeclare inherited fields, so excluding the
@@ -275,7 +275,7 @@ their protocol symbols as explicit labels, bypassing hashing. YAML projections
 use the default rule, including the ``definition:`` prefix in the input.
 
 A short label can collide. Give ``__qualname__`` the full identity string after
-the declared name so distinct declared types always have distinct qualified
+the declared name so distinct nominal types always have distinct qualified
 names. Never change a label based on which type loaded first. Show the full
 UUID in conflict diagnostics. Neither Python name participates in equality,
 dispatch, fingerprints, serialization, resource naming or output ordering.

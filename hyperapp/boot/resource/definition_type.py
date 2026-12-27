@@ -1,5 +1,5 @@
 from ..htypes import TList, TOptional, tString
-from ..htypes.declared import DeclaredType, ref_t
+from ..htypes.nominal import NominalType, ref_t
 
 
 # Project animated types locally: private YAML helpers must never enter
@@ -14,7 +14,7 @@ def definition_type(source):
             return TList(project(t.element_t))
         if isinstance(t, TOptional):
             return TOptional(project(t.base_t))
-        if not isinstance(t, DeclaredType) or t.is_reserved:
+        if not isinstance(t, NominalType) or t.is_reserved:
             return t
         if t not in projected:
             base = project(t.base) if t.base is not None else None

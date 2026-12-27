@@ -10,8 +10,8 @@ import pytest
 
 from hyperapp.boot.boot import boot_services
 from hyperapp.boot.htypes import TList, TOptional, tInt, tString
-from hyperapp.boot.htypes.declared import TException, TRecord, builtin_record, ref_t
 from hyperapp.boot.htypes.deduce_value_type import is_record
+from hyperapp.boot.htypes.nominal import TException, TRecord, builtin_record, ref_t
 
 
 WIDGET = '8fae8637-15f8-4c7a-9532-6404f3af928b'
@@ -106,7 +106,7 @@ def test_concurrent_first_use(kind):
 
 def test_names_across_interpreters():
     program = dedent('''\
-        from hyperapp.boot.htypes.declared import TRecord, TException
+        from hyperapp.boot.htypes.nominal import TRecord, TException
 
         record = TRecord('8fae8637-15f8-4c7a-9532-6404f3af928b', 'widget')
         error = TException('186b12f8-e33e-42ce-b437-3fa6efd74caa', 'widget')
