@@ -1,7 +1,5 @@
 import datetime
 
-from ..util import is_iterable_inst
-
 
 BUILTIN_MODULE_NAME = 'builtin'
 
@@ -145,6 +143,10 @@ class TOptional(ModuleNamedType):
         return None
 
 
+class RecordBase(tuple):
+    pass
+
+
 class TList(ModuleNamedType):
 
     def __init__(self, element_t, module_name=None, name=None):
@@ -165,7 +167,9 @@ class TList(ModuleNamedType):
         return rhs is self or isinstance(rhs, TList) and rhs.element_t == self.element_t
 
     def __instancecheck__(self, value):
-        return is_iterable_inst(value, self.element_t)
+        # A record's tuple length counts its hidden type, but iteration omits it.
+        return (isinstance(value, (list, tuple)) and not isinstance(value, RecordBase)
+                and all(isinstance(item, self.element_t) for item in value))
 
     def make_default_value(self):
         return ()

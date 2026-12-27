@@ -4,7 +4,7 @@ import sys
 from functools import cached_property
 from keyword import iskeyword
 
-from .htypes import BUILTIN_MODULE_NAME, StructuredType, ModuleNamedType, tString, tBinary
+from .htypes import BUILTIN_MODULE_NAME, StructuredType, ModuleNamedType, RecordBase, tString, tBinary
 
 
 CHECK_FIELD_TYPES = True
@@ -28,10 +28,6 @@ def ref_str(ref):
     else:
         hash_hex = codecs.encode(ref.hash, 'hex').decode()
         return '%s:%s' % (ref.hash_algorithm, hash_hex)
-
-
-class RecordBase(tuple):
-    pass
 
 
 # This is copied and adjusted namedtuple implementation from collections module.

@@ -3,15 +3,7 @@ from dateutil.tz import tzutc, tzlocal
 
 
 DATETIME_FORMAT = '%d.%m.%Y %H:%M:%S'
-  
 
-def is_iterable_inst(val, cls):
-    if not isinstance(val, (list, tuple)):
-        return False
-    for elt in val:
-        if not isinstance(elt, cls):
-            return False
-    return True
 
 def is_list_inst(val, cls):
     if not isinstance(val, list):

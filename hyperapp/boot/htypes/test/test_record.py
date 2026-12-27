@@ -119,6 +119,16 @@ def test_is_instance_list():
     assert isinstance(value, t)
 
 
+def test_record_is_not_a_list():
+    item = TRecord('sample', 'item', {'number': tInt})(3)
+    items = TList(tInt)
+    box = TRecord('sample', 'box', {'items': items})
+
+    assert not isinstance(item, items)
+    with pytest.raises(RuntimeError, match='items: expected int list'):
+        box(item)
+
+
 def test_is_instance_base_list():
     module_name = 'test_is_instance_base_list'
     element_t = TRecord(module_name, 'test_element', {
