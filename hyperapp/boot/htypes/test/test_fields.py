@@ -4,6 +4,15 @@ from hyperapp.boot.htypes import TException, TRecord, tInt, tString
 
 
 @pytest.mark.parametrize('kind', [TRecord, TException])
+def test_field_type_errors(kind):
+    t = kind('sample', 'item', {'number': tInt})
+    with pytest.raises(RuntimeError, match='number: expected int'):
+        t('wrong')
+    with pytest.raises(RuntimeError, match='number: expected int'):
+        t(number='wrong')
+
+
+@pytest.mark.parametrize('kind', [TRecord, TException])
 def test_declared_field_order(kind):
     base = kind('sample', 'base', {'key': tInt})
     middle = kind('sample', 'middle', base=base)

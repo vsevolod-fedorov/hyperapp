@@ -31,7 +31,7 @@ def test_instantiate():
     t = TRecord(module_name, 'test_record', {
         'some_str': tString,
         'some_int': tInt,
-        }, verbose=True)
+        })
     rec_1 = t(some_str='foo', some_int=123)
     assert rec_1.some_str == 'foo'
     assert rec_1.some_int == 123
@@ -52,7 +52,7 @@ def test_instantiate():
 
 def test_instantiate_empty():
     module_name = 'test_instantiate_empty'
-    t = TRecord(module_name, 'test_record', {}, verbose=True)
+    t = TRecord(module_name, 'test_record', {})
     rec_1 = t()
     assert list(rec_1) == []
     assert rec_1._asdict() == {}

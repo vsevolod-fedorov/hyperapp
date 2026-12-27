@@ -1,6 +1,7 @@
 import datetime
 
 from .htypes import (
+    StructuredType,
     tNone,
     tString,
     tBinary,
@@ -9,8 +10,6 @@ from .htypes import (
     tDateTime,
     TList,
     )
-from .record import TRecord
-from .exception import TException
 from .meta_type import list_mt
 
 
@@ -51,7 +50,7 @@ def _deduce_type(value):
     if t:
         return t
     t = getattr(value, '_t', None)
-    if isinstance(t, (TRecord, TException)):
+    if isinstance(t, StructuredType):
         return t
     return None
 

@@ -1,13 +1,8 @@
 import codecs
 import itertools
-import sys
 from functools import cached_property
-from keyword import iskeyword
 
-from .htypes import BUILTIN_MODULE_NAME, StructuredType, ModuleNamedType, RecordBase, tString, tBinary
-
-
-CHECK_FIELD_TYPES = True
+from .htypes import BUILTIN_MODULE_NAME, ModuleNamedType, RecordBase, StructuredType, tString, tBinary
 
 
 def ref_repr(ref):
@@ -35,7 +30,7 @@ def ref_str(ref):
 # We want record instances have '_t' member, excluded from _asdict() results.
 # namedtuple from collections forbids members started from underscores.
 
-_class_template = """\
+_record_template = """\
 from builtins import property as _property, tuple as _tuple
 from operator import itemgetter as _itemgetter
 
@@ -97,86 +92,29 @@ class {typename}(RecordBase):
 
 _repr_template = '{name}=%r'
 
-_field_template = '''\
-    {name} = _property(_itemgetter({index:d}), doc='Alias for field number {index:d}')
-'''
 
-def _namedtuple(typename, field_names, verbose=False, rename=False, str_fmt=None, repr_fmt=None):
+class RecordTypeMixin(StructuredType):
 
-    # Validate the field names.  At the user's option, either generate an error
-    # message or automatically replace the field name with a valid name.
-    if isinstance(field_names, str):
-        field_names = field_names.replace(',', ' ').split()
-    field_names = list(map(str, field_names))
-    typename = str(typename)
-    if rename:
-        seen = set()
-        for index, name in enumerate(field_names):
-            if (not name.isidentifier()
-                or iskeyword(name)
-                or name.startswith('_')
-                or name in seen):
-                field_names[index] = '_%d' % index
-            seen.add(name)
-    for name in [typename] + field_names:
-        if type(name) != str:
-            raise TypeError('Type names and field names must be strings')
-        if not name.isidentifier():
-            raise ValueError('Type names and field names must be valid '
-                             'identifiers: %r' % name)
-        if iskeyword(name):
-            raise ValueError('Type names and field names cannot be a '
-                             'keyword: %r' % name)
-    seen = set()
-    for name in field_names:
-        if name.startswith('_') and not rename:
-            raise ValueError('Field names cannot start with an underscore: '
-                             '%r' % name)
-        if name in seen:
-            raise ValueError('Encountered duplicate field name: %r' % name)
-        seen.add(name)
+    _class_template = _record_template
 
-    # Fill-in the class template
-    arg_list = ', '.join(field_names)
-    class_definition = _class_template.format(
-        typename = typename,
-        field_names = tuple(field_names),
-        num_fields = len(field_names),
-        arg_list = arg_list,
-        arg_list_with_comma = arg_list + ',' if arg_list else '',
-        attr_list = ', '.join('self.{}'.format(name) for name in field_names),
-        str_fmt = str_fmt,
-        repr_fmt = repr_fmt,
-        field_defs = '\n'.join(_field_template.format(index=index, name=name)
-                               for index, name in enumerate(field_names + ['_t']))
-    )
+    def _field_defs(self, names):
+        return '\n'.join(
+            f'    {name} = _property(_itemgetter({index}))'
+            for index, name in enumerate(names))
 
-    # Execute the template string in a temporary namespace and support
-    # tracing utilities by setting a value for frame.f_globals['__name__']
-    namespace = dict(__name__='namedtuple_%s' % typename)
-    exec(class_definition, namespace)
-    result = namespace[typename]
-    result._source = class_definition
-    if verbose:
-        print(result._source)
-
-    # For pickling to work, the __module__ variable needs to be set to the frame
-    # where the named tuple is created.  Bypass this step in environments where
-    # sys._getframe is not defined (Jython for example) or sys._getframe is not
-    # defined for arguments greater than 0 (IronPython).
-    try:
-        result.__module__ = sys._getframe(1).f_globals.get('__name__', '__main__')
-    except (AttributeError, ValueError):
-        pass
-
-    return result
+    def make_default_value(self):
+        kw = {
+            name: t.make_default_value()
+            for name, t in self.fields.items()
+            }
+        return self(**kw)
 
 
-class TRecord(StructuredType, ModuleNamedType):
+class TRecord(RecordTypeMixin, ModuleNamedType):
 
     _used_type_names = {}  # type name -> module_name
 
-    def __init__(self, module_name, name, fields=None, base=None, verbose=False):
+    def __init__(self, module_name, name, fields=None, base=None):
         assert module_name
         assert name
         assert base is None or isinstance(base, TRecord), repr(base)
@@ -184,7 +122,6 @@ class TRecord(StructuredType, ModuleNamedType):
         self._init_fields(fields, base)
         self._eq_key = (self._module_name, self._name, *self.fields.items())
         self._hash = hash(self._eq_key)
-        self._verbose = verbose
 
     def __str__(self):
         return f'{self.module_name}.{self.name}'
@@ -221,15 +158,12 @@ class TRecord(StructuredType, ModuleNamedType):
             return False
         return issubclass(cls.base, self)
 
-    def __call__(self, *args, **kw):
-        return self.instantiate(*args, **kw)
-
     def __instancecheck__(self, rec):
         ## print '__instancecheck__', self, rec
         return issubclass(getattr(rec, '_t', None), self)
 
     @cached_property
-    def _named_tuple(self):
+    def _value_class(self):
         type_name = f'{self._module_name}_{self._name}'
         for idx in itertools.count(1):
             try:
@@ -238,41 +172,20 @@ class TRecord(StructuredType, ModuleNamedType):
                 break
             type_name = f'{self._module_name}_{self._name}_{idx}'
         self._used_type_names[type_name] = self._module_name
-        return _namedtuple(
-            type_name, [name for name in self.fields], self._verbose, str_fmt=self._str_fmt(), repr_fmt=self._repr_fmt())
-
-    def instantiate(self, *args, **kw):
-        if CHECK_FIELD_TYPES:
-            self._check_field_types(*args, **kw)
-        return self._named_tuple(*args, _t=self, **kw)
-
-    def _check_field_types(self, *args, **kw):
-        for (name, t), value in zip(self.fields.items(), args):
-            if not isinstance(value, t):
-                raise RuntimeError(f"{name}: expected {t}, but got: {value!r}")
-        for name, value in kw.items():
-            try:
-                t = self.fields[name]
-            except KeyError:
-                raise RuntimeError(f"Unexpected record field: {name}")
-            if not isinstance(value, t):
-                raise RuntimeError(f"{name}: expected {t}, but got: {value!r}")
-
-    def make_default_value(self):
-        kw = {
-            name: t.make_default_value()
-            for name, t in self.fields.items()
-            }
-        return self.instantiate(**kw)
+        return self._make_value_class(type_name)
 
 
-class TRef(TRecord):
+class RefFormat:
 
     def _repr_fmt(self):
         return 'f"ref({ref_repr(self)})"'
 
     def _str_fmt(self):
         return 'f"{ref_repr(self)}"'
+
+
+class TRef(RefFormat, TRecord):
+    pass
 
 
 def builtin_record(symbol, fields):

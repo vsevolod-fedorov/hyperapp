@@ -1,4 +1,5 @@
 import datetime
+from keyword import iskeyword
 
 
 BUILTIN_MODULE_NAME = 'builtin'
@@ -50,9 +51,14 @@ class ModuleNamedType(Type):
 # construction: the value class and cached keys depend on this layout.
 class StructuredType:
 
+    _reserved_fields = ()
+
     def _init_fields(self, fields, base):
         fields = fields or {}
-        assert all(isinstance(k, str) and isinstance(v, Type) for k, v in fields.items())
+        for name, t in fields.items():
+            if not name.isidentifier() or iskeyword(name) or name.startswith('_') or name in self._reserved_fields:
+                raise ValueError(f'Invalid field name for {self.name}: {name!r}')
+            assert isinstance(t, Type), repr(t)
         self.base = base
         self.fields = fields if base is None else {**base.fields, **fields}
 
@@ -62,6 +68,37 @@ class StructuredType:
             return self.fields
         inherited = self.base.fields
         return {name: t for name, t in self.fields.items() if name not in inherited}
+
+    def __call__(self, /, *args, **kw):
+        for (name, t), value in zip(self.fields.items(), args):
+            if not isinstance(value, t):
+                raise RuntimeError(f"{name}: expected {t}, but got: {value!r}")
+        for name, value in kw.items():
+            if name not in self.fields:
+                raise RuntimeError(f"Unexpected field for {self.name}: {name}")
+            t = self.fields[name]
+            if not isinstance(value, t):
+                raise RuntimeError(f"{name}: expected {t}, but got: {value!r}")
+        return self._value_class(*args, _t=self, **kw)
+
+    def _make_value_class(self, label):
+        if not label.isidentifier() or iskeyword(label):
+            raise ValueError(f'Invalid value class name: {label!r}')
+        names = tuple(self.fields)
+        source = self._class_template.format(
+            typename=label,
+            field_names=names,
+            num_fields=len(names),
+            arg_list=', '.join(names),
+            arg_list_with_comma=''.join(f'{name}, ' for name in names),
+            attr_list=''.join(f'self.{name}, ' for name in names),
+            str_fmt=self._str_fmt(),
+            repr_fmt=self._repr_fmt(),
+            field_defs=self._field_defs((*names, '_t')),
+            )
+        namespace = {'__name__': type(self).__module__}
+        exec(source, namespace)
+        return namespace[label]
 
 
 class TPrimitive(ModuleNamedType):
