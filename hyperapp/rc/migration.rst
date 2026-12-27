@@ -3,7 +3,7 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 
 Work on ``master``. Compare service, fixture and actor behavior with the ``commands-1`` tag
 (``132c95d88``). `The RC design <design.rst>`_ defines the contracts; this plan orders
-the remaining work and gives acceptance criteria. **Next: review I3a before I3b.
+the remaining work and gives acceptance criteria. **Next: I3b.1 — UUID wire round trips.
 Complete persistent type identity before S5a service provider targets and S5b.**
 
 Completed foundation
@@ -63,11 +63,13 @@ Build the UUID-aware loader before extending RC. Allocation needs only the local
 declaration keys and sidecars. Resolving imports, bases and fields is necessary
 for signatures, not for assigning IDs. Use one resource resolver for that work.
 
-Review each session before the next. Land independent preparations separately.
-I3a through I4b describe the implementation and test order within one coordinated
-switch, not intermediate wire formats. Check the loader against hand-prepared
-resources first. Activate it with its bootstrap files and all producers in I4c.
-Keep each committed checkout runnable without placeholder IDs or a legacy reader.
+I3a is reviewed. Use one integration working tree from I3b through I4c.
+The meta records, coders, resource loader and generated declarations must
+switch together. Run focused tests and review each checkpoint before moving
+on, carrying the dependent changes forward uncommitted. Land independently
+runnable preparations separately. Commit the coordinated switch in I4c with
+all producers and bootstrap files after the full suites pass. Keep each
+committed checkout runnable without placeholder IDs or a legacy reader.
 Use ``a43955d5b`` on ``backup/master-before-type-identity`` for test scenarios only.
 
 Session I1 — Seed bootstrap identities
@@ -120,8 +122,8 @@ Session I3a — Runtime type identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Prepared on top of ``1e3cda584``. ``boot/htypes/declared.py`` supplies the
-UUID constructors for I3b. Keep them out of the live package exports until
-the coordinated switch.
+UUID constructors for I3b. The I3a package exports still use the original
+module-based classes.
 
 1. **Fields.** Both runtimes derive ``declared_fields`` by excluding inherited
    names from ``fields``. Field dictionaries are read-only by convention.
@@ -144,21 +146,23 @@ the coordinated switch.
 377 passed. ``rc.sh`` matched the baseline: 87 of 94 targets resolved,
 with seven fixture-related failures.
 
-Integration still needs validated animation in I3b, resource codec wiring
-(including reverse mapping) in I3c, bootstrap and reverse-cache checks in
-I3d, and all producers and bootstrap files in I4. At activation replace the
-module-based classes, builtin factory and ``ref_t`` together, retaining the
-shared value templates. The current loader still runs on the original descriptions.
+Session I3b.1 — UUID wire round trips
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Session I3b — Wire format and declaration validation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Replace ``module_name`` in both meta records, animation and direct callers.
+In the integration tree, switch the package exports, builtin factory and
+``ref_t`` to the I3a implementations together, retaining the shared value
+templates. Replace ``module_name`` in both meta records, animation and
+their direct tests.
+Use explicit UUIDs in these tests; migrate the YAML and compiler producers
+in I3c and I4 respectively.
 Exercise ``test_meta.py``, CDR, dictionary coders and fresh-interpreter bundles.
 Check exact IDs for empty, nested and derived types. Require a UUID and
 reuse ``validate_declared_identity`` to reject reserved or malformed wire IDs
 and pass the validated string to the constructor.
 Neither Python class name may affect the wire or YAML.
+
+Session I3b.2 — Declaration validation and cache lifetime
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Share validation across loading and animation within a boot. Reject conflicts
 before caching or use. Vary kind, name, base (even empty), field order, field
@@ -169,16 +173,26 @@ before decoding the instance, even when the enclosing description arrives
 first. Reject an instance with a missing type at that capsule; do not buffer
 or reorder instances. Verify that previously validated types remain usable.
 
+Establish which declarations the boot has accepted and which are tentative
+for one compilation. Check tentative descriptions against accepted ones
+before use. Test rejection followed by a corrected declaration in the same
+boot: the rejected description must neither reserve its UUID nor leave a
+reusable type, decoder or reverse mapping. Keep previously accepted declarations
+in force. I4a.2 repeats this through the compiler with a failed signature check.
+
 Session I3c — YAML-only runtime loader
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Separate runtime file collection from RC workspace collection. Check that boot
 never opens ``.types`` or sidecars, even when present. Require inline UUIDs
-for records and exceptions. Round-trip a base, derived and empty exception
+for records and exceptions in both resource resolution and reverse mapping.
+Round-trip a base, derived and empty exception
 in a dedicated YAML fixture: the I2 tree contains only record declarations.
-Check projected types and decoded reference maps. Admit marked type YAML at
-the reserved location. Resolve forward aliases and re-exports, rejecting
-alias/definition collisions after standard YAML decoding.
+Check projection identities, conversion of refs to strings and decoded
+reference maps. Private YAML projections have no wire descriptions.
+Admit marked type YAML at the reserved location. Resolve forward aliases
+and re-exports, rejecting alias/definition collisions after standard YAML
+decoding.
 
 Verify that two ``x.t:item`` declarations with the same shape but different
 UUIDs load as distinct types in either order. Reject conflicting declarations
@@ -193,11 +207,11 @@ Boot master, worker and test configurations without invoking RC. Verify distinct
 dispatch for the two ``internal_error_result`` types and exact expected-type
 checks across boots. With distinct IDs, ``left.Error`` and ``right.Error``
 must reverse to their own pieces and refs in either order. Repeat for records,
-lists, options and projected YAML types. Remove the reverse-cache bug entry
-when covered. Leave installation at the live paths to I4c.
+lists and options. Remove the reverse-cache bug entry when covered.
+Leave installation at the live paths to I4c.
 
-Session I4a — Compile static types with the shared resolver
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Session I4a.1 — Workspace inputs and static identity allocation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. **Separate workspace inputs from runtime resources.** Move source-reader
    tests to RC. Exclude marked output even from file and text lookups. Verify
@@ -213,7 +227,11 @@ Session I4a — Compile static types with the shared resolver
    dependency, ambiguous additions, explicit empty entries and unrelated
    orphans. Reject malformed sidecars and duplicate sidecar keys with source
    locations.
-3. **Resolve once.** Register UUID-bearing definitions alongside handwritten
+
+Session I4a.2 — Shared resolution, signatures and recovery
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Resolve once.** Register UUID-bearing definitions alongside handwritten
    definitions. Reuse the loader's name lookup and resolution for both. Never
    reparse handwritten YAML to recover IDs. Check shadowing, indirect headers,
    different local keys and declared names, nested paths and re-exports.
@@ -221,7 +239,7 @@ Session I4a — Compile static types with the shared resolver
    different aliases and assert both selected keys and field UUIDs. In
    ``resolve_mixed_imports`` check that ``sample_3.types`` uses the handwritten
    ``middle_2_record`` alongside the compiled ``middle_1_record``.
-4. **Validate before persisting.** Fingerprint the resolved descriptions using
+2. **Validate before persisting.** Fingerprint the resolved descriptions using
    the I1 encoding. Check existing signatures without refreshing them. Reject
    changed names or schemas even with no other copy, and conflicts between
    independently valid sidecars. Check moves, copies, independent forks and
@@ -233,12 +251,16 @@ Session I4a — Compile static types with the shared resolver
    description fails its recorded signature. Verify the repaired description
    resolves to the same types and refs as in a fresh boot, and the original
    validated UUID still rejects a conflicting description.
-5. **Persist validated identities during ordinary builds.** Cover CLI and
+
+Session I4a.3 — Sidecar persistence, type emission and publication
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. **Persist validated identities during ordinary builds.** Cover CLI and
    in-memory compilation. Static errors must precede workers and writes. Return
    sidecar edits separately, preserve unused entries, replace changed files
    atomically before publishing resources and verify a byte-stable second build.
    Never rewrite a handwritten resource.
-6. **Emit from the same definitions.** Prepare marked type YAML with inline
+2. **Emit from the same definitions.** Prepare marked type YAML with inline
    IDs, bases, ordered fields, nested wrappers and re-exported names. Require
    a checked ID for every declaration. Compare exact bytes and reload the
    result using I3. Check publication against references actually emitted.
