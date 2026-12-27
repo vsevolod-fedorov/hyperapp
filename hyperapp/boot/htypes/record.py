@@ -1,8 +1,6 @@
 import codecs
-import itertools
-from functools import cached_property
 
-from .htypes import BUILTIN_MODULE_NAME, ModuleNamedType, RecordBase, StructuredType, tString, tBinary
+from .htypes import RecordBase, StructuredType
 
 
 def ref_repr(ref):
@@ -90,8 +88,6 @@ class {typename}(RecordBase):
 {field_defs}
 """
 
-_repr_template = '{name}=%r'
-
 
 class RecordTypeMixin(StructuredType):
 
@@ -110,71 +106,6 @@ class RecordTypeMixin(StructuredType):
         return self(**kw)
 
 
-class TRecord(RecordTypeMixin, ModuleNamedType):
-
-    _used_type_names = {}  # type name -> module_name
-
-    def __init__(self, module_name, name, fields=None, base=None):
-        assert module_name
-        assert name
-        assert base is None or isinstance(base, TRecord), repr(base)
-        super().__init__(module_name, name)
-        self._init_fields(fields, base)
-        self._eq_key = (self._module_name, self._name, *self.fields.items())
-        self._hash = hash(self._eq_key)
-
-    def __str__(self):
-        return f'{self.module_name}.{self.name}'
-
-    def __repr__(self):
-        fields = ', '.join("%s: %r" % (name, t) for name, t in self.fields.items())
-        return f"{self.module_name}.{self.name}({fields or ('(no fields)')})"
-
-    def _str_fmt(self):
-        return self._repr_fmt()
-
-    def _repr_fmt(self):
-        fields_format = ', '.join(
-            _repr_template.format(name=name)
-            for name in self.fields
-            )
-        return f'"{self.module_name}.{self.name}({fields_format})" % self[:-1]'
-
-    def __hash__(self):
-        return self._hash
-
-    def __eq__(self, rhs):
-        return (rhs is self
-                or (isinstance(rhs, TRecord) and rhs._eq_key == self._eq_key))
-
-    def __lt__(self, rhs):
-        return self._eq_key < rhs._eq_key
-
-    def __subclasscheck__(self, cls):
-        ## print('__subclasscheck__', self, cls)
-        if cls is self:
-            return True
-        if not isinstance(cls, TRecord):
-            return False
-        return issubclass(cls.base, self)
-
-    def __instancecheck__(self, rec):
-        ## print '__instancecheck__', self, rec
-        return issubclass(getattr(rec, '_t', None), self)
-
-    @cached_property
-    def _value_class(self):
-        type_name = f'{self._module_name}_{self._name}'
-        for idx in itertools.count(1):
-            try:
-                _used_module_name = self._used_type_names[type_name]
-            except KeyError:
-                break
-            type_name = f'{self._module_name}_{self._name}_{idx}'
-        self._used_type_names[type_name] = self._module_name
-        return self._make_value_class(type_name)
-
-
 class RefFormat:
 
     def _repr_fmt(self):
@@ -182,19 +113,3 @@ class RefFormat:
 
     def _str_fmt(self):
         return 'f"{ref_repr(self)}"'
-
-
-class TRef(RefFormat, TRecord):
-    pass
-
-
-def builtin_record(symbol, fields):
-    return TRecord(BUILTIN_MODULE_NAME, symbol, fields)
-
-
-hash_t = tBinary
-
-ref_t = TRef(BUILTIN_MODULE_NAME, 'ref', {
-    'hash_algorithm': tString,
-    'hash': hash_t,
-    })

@@ -175,7 +175,7 @@ _type_to_decoder_ctr = {
 # Global cache, persists between systems, so elements are accumulated with time.
 # TODO: May be improve by using weak key dict or LRU eviction.
 # Keyed by type identity, not equality: each boot_services call (e.g. per test) creates new pyobj_creg
-# with new, equal but distinct, type objects, and record instance checks are by identity.
+# with equal but distinct types. Decoded values must use the receiving boot's classes.
 # Type is kept in the value so its id is not reused.
 # TODO: Move from global to a registry with same livespan as boot/pyobj_creg, drop id(t) and t in value (revert this commit).
 _type_to_decoder_cache = {}  # id(t) -> (t, decoder)

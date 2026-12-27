@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 
 from hyperapp.boot.htypes import (
@@ -27,8 +29,7 @@ def init(mosaic, web, pyobj_creg, builtin_name_to_type):
 
 
 def test_instantiate():
-    module_name = 'test_instantiate'
-    t = TRecord(module_name, 'test_record', {
+    t = TRecord(str(uuid4()), 'test_record', {
         'some_str': tString,
         'some_int': tInt,
         })
@@ -42,7 +43,7 @@ def test_instantiate():
         'some_str': 'foo',
         'some_int': 123,
         }
-    assert repr(rec_1) == f"{module_name}.test_record(some_str='foo', some_int=123)"
+    assert repr(rec_1) == f"{t}(some_str='foo', some_int=123)"
     assert rec_1._replace(some_int=456) == t(some_str='foo', some_int=456)
 
     rec_2 = t('foo', 123)
@@ -51,30 +52,27 @@ def test_instantiate():
 
 
 def test_instantiate_empty():
-    module_name = 'test_instantiate_empty'
-    t = TRecord(module_name, 'test_record', {})
+    t = TRecord(str(uuid4()), 'test_record', {})
     rec_1 = t()
     assert list(rec_1) == []
     assert rec_1._asdict() == {}
-    assert repr(rec_1) == f"{module_name}.test_record()"
+    assert repr(rec_1) == f"{t}()"
 
     rec_2 = t()
     assert rec_1 == rec_2
 
 
 def test_record_repr():
-    module_name = 'test_record_repr'
-    t = TRecord(module_name, 'test', {
+    t = TRecord(str(uuid4()), 'test', {
         'field_1': tString,
         'field_2': tInt,
         })
-    assert repr(t('abc', 123)) == f"{module_name}.test(field_1='abc', field_2=123)"
+    assert repr(t('abc', 123)) == f"{t}(field_1='abc', field_2=123)"
 
 
 def test_empty_record_repr():
-    module_name = 'test_empty_record_repr'
-    empty_t = TRecord(module_name, 'empty')
-    assert repr(empty_t()) == f"{module_name}.empty()"
+    empty_t = TRecord(str(uuid4()), 'empty')
+    assert repr(empty_t()) == f"{empty_t}()"
 
 
 def test_ref_str():
@@ -88,8 +86,7 @@ def test_ref_repr():
 
 
 def test_is_instance_primitives():
-    module_name = 'test_is_instance_primitives'
-    t = TRecord(module_name, 'test_record', {
+    t = TRecord(str(uuid4()), 'test_record', {
         'str_field': tString,
         'int_field': tInt,
         })
@@ -97,8 +94,7 @@ def test_is_instance_primitives():
 
 
 def test_is_instance_ref_opt():
-    module_name = 'test_is_instance_ref_opt'
-    t = TRecord(module_name, 'test_record', {
+    t = TRecord(str(uuid4()), 'test_record', {
         'str_field': tString,
         'ref_field': TOptional(ref_t),
         })
@@ -106,12 +102,11 @@ def test_is_instance_ref_opt():
 
 
 def test_is_instance_list():
-    module_name = 'test_is_instance_list'
-    element_t = TRecord(module_name, 'test_element', {
+    element_t = TRecord(str(uuid4()), 'test_element', {
         'str_field': tString,
         'ref_field': TOptional(ref_t),
         })
-    t = TRecord(module_name, 'test_record', {
+    t = TRecord(str(uuid4()), 'test_record', {
         'element_list': TList(element_t),
         })
     element = element_t('abc', None)
@@ -120,9 +115,9 @@ def test_is_instance_list():
 
 
 def test_record_is_not_a_list():
-    item = TRecord('sample', 'item', {'number': tInt})(3)
+    item = TRecord(str(uuid4()), 'item', {'number': tInt})(3)
     items = TList(tInt)
-    box = TRecord('sample', 'box', {'items': items})
+    box = TRecord(str(uuid4()), 'box', {'items': items})
 
     assert not isinstance(item, items)
     with pytest.raises(RuntimeError, match='items: expected int list'):
@@ -130,24 +125,22 @@ def test_record_is_not_a_list():
 
 
 def test_is_instance_base_list():
-    module_name = 'test_is_instance_base_list'
-    element_t = TRecord(module_name, 'test_element', {
+    element_t = TRecord(str(uuid4()), 'test_element', {
         'str_field': tString,
         'ref_field': TOptional(ref_t),
         })
-    base_t = TRecord(module_name, 'test_base', {
+    base_t = TRecord(str(uuid4()), 'test_base', {
         'element_list': TList(element_t),
         })
-    t = TRecord(module_name, 'test_record', base=base_t)
+    t = TRecord(str(uuid4()), 'test_record', base=base_t)
     element = element_t('abc', None)
     value = t(element_list=(element,))
     assert isinstance(value, t)
 
 
 def test_comparison_with_ref_field(mosaic, init):
-    module_name = 'test_comparison_with_ref'
-    simple_t = TRecord(module_name, 'simple', {})
-    complex_t = TRecord(module_name, 'complex', {
+    simple_t = TRecord(str(uuid4()), 'simple', {})
+    complex_t = TRecord(str(uuid4()), 'complex', {
         'some_ref': ref_t,
         })
     simple = simple_t()
@@ -156,9 +149,8 @@ def test_comparison_with_ref_field(mosaic, init):
 
 
 def test_comparison_with_ref_field_reverse(mosaic, init):
-    module_name = 'test_comparison_with_ref'
-    simple_t = TRecord(module_name, 'simple', {})
-    complex_t = TRecord(module_name, 'complex', {
+    simple_t = TRecord(str(uuid4()), 'simple', {})
+    complex_t = TRecord(str(uuid4()), 'complex', {
         'some_ref': ref_t,
         })
     simple = simple_t()
@@ -167,9 +159,8 @@ def test_comparison_with_ref_field_reverse(mosaic, init):
 
 
 def test_comparison_with_str_field():
-    module_name = 'test_comparison_with_ref'
-    simple_t = TRecord(module_name, 'simple', {})
-    complex_t = TRecord(module_name, 'complex', {
+    simple_t = TRecord(str(uuid4()), 'simple', {})
+    complex_t = TRecord(str(uuid4()), 'complex', {
         'some_str': tString,
         })
     simple = simple_t()
@@ -178,12 +169,11 @@ def test_comparison_with_str_field():
 
 
 def test_comparison_with_inner_rec():
-    module_name = 'test_comparison_with_ref'
-    simple_t = TRecord(module_name, 'simple', {})
-    inner_t = TRecord(module_name, 'inner', {
+    simple_t = TRecord(str(uuid4()), 'simple', {})
+    inner_t = TRecord(str(uuid4()), 'inner', {
         'some_int': tInt,
         })
-    complex_t = TRecord(module_name, 'complex', {
+    complex_t = TRecord(str(uuid4()), 'complex', {
         'some_rec': inner_t,
         })
     simple = simple_t()
@@ -192,15 +182,13 @@ def test_comparison_with_inner_rec():
 
 
 def test_comparison_with_int():
-    module_name = 'test_comparison_with_ref'
-    record_t = TRecord(module_name, 'some_rec', {})
+    record_t = TRecord(str(uuid4()), 'some_rec', {})
     rec = record_t()
     rec < 123  # Should not raise TypeError
 
 
 def test_default_value():
-    module_name = 'test_default_value'
-    t = TRecord(module_name, 'sample', {
+    t = TRecord(str(uuid4()), 'sample', {
         'some_str': tString,
         'some_int': tInt,
         'some_bool': tBool,

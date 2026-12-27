@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import logging
 
 from hyperapp.boot.htypes import (
@@ -14,7 +16,7 @@ log = logging.getLogger(__name__)
 
 
 def test_visual_rep():
-    rec_1_t = TRecord('test', 'record_1', {
+    rec_1_t = TRecord(str(uuid4()), 'record_1', {
         'int_field': tInt,
         'opt_string_field': TOptional(tString),
         })
@@ -25,7 +27,7 @@ def test_visual_rep():
     rep = VisualRepEncoder().encode(rec_1_t, rec_1b)
     rep.dump(log.info)
 
-    rec_2_t = TRecord('test', 'record_2', {
+    rec_2_t = TRecord(str(uuid4()), 'record_2', {
         'rec_1_list': TList(rec_1_t),
         })
     rec_2a = rec_2_t([rec_1_t(123, 'abc'), rec_1_t(456, None)])

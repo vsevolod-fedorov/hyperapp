@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 
 from hyperapp.boot.htypes import TException, TRecord, tInt, tString
@@ -5,7 +7,7 @@ from hyperapp.boot.htypes import TException, TRecord, tInt, tString
 
 @pytest.mark.parametrize('kind', [TRecord, TException])
 def test_field_type_errors(kind):
-    t = kind('sample', 'item', {'number': tInt})
+    t = kind(str(uuid4()), 'item', {'number': tInt})
     with pytest.raises(RuntimeError, match='number: expected int'):
         t('wrong')
     with pytest.raises(RuntimeError, match='number: expected int'):
@@ -14,9 +16,9 @@ def test_field_type_errors(kind):
 
 @pytest.mark.parametrize('kind', [TRecord, TException])
 def test_declared_field_order(kind):
-    base = kind('sample', 'base', {'key': tInt})
-    middle = kind('sample', 'middle', base=base)
-    derived = kind('sample', 'derived', {'value': tString, 'count': tInt}, middle)
+    base = kind(str(uuid4()), 'base', {'key': tInt})
+    middle = kind(str(uuid4()), 'middle', base=base)
+    derived = kind(str(uuid4()), 'derived', {'value': tString, 'count': tInt}, middle)
 
     assert base.declared_fields == {'key': tInt}
     assert middle.declared_fields == {}

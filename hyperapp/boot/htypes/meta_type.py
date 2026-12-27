@@ -1,19 +1,7 @@
 # meta type is type for storing types themselves as data
 
-from .htypes import (
-    Type,
-    tNone,
-    tString,
-    tBinary,
-    tInt,
-    tBool,
-    tDateTime,
-    TOptional,
-    TList,
-    )
-from .record import TRecord, builtin_record
-from .exception import TException
-from .hyper_ref import ref_t
+from .htypes import tString, TOptional, TList
+from .declared import TRecord, TException, builtin_record, ref_t, validate_declared_identity
 from .phony_ref import phony_ref
 
 
@@ -54,47 +42,33 @@ field_mt = builtin_record('field_mt', {
     })
 
 record_mt = builtin_record('record_mt', {
-    'module_name': tString,
+    'uuid': tString,
     'name': tString,
     'base': TOptional(ref_t),
     'fields': TList(field_mt),
     })
 
 exception_mt = builtin_record('exception_mt', {
-    'module_name': tString,
+    'uuid': tString,
     'name': tString,
     'base': TOptional(ref_t),
     'fields': TList(field_mt),
     })
 
 
-def _field_from_piece(piece, pyobj_creg):
-    t = pyobj_creg.invite(piece.type)
-    return (piece.name, t)
-
-
-def _field_dict_from_piece_list(field_list, pyobj_creg):
-    return dict(_field_from_piece(field, pyobj_creg) for field in field_list)
+def _declared_from_piece(kind, piece, pyobj_creg):
+    identity = validate_declared_identity(piece.uuid)
+    base = pyobj_creg.invite(piece.base) if piece.base is not None else None
+    fields = {field.name: pyobj_creg.invite(field.type) for field in piece.fields}
+    return kind(identity, piece.name, fields, base=base)
 
 
 def record_from_piece(piece, pyobj_creg):
-    if piece.base is not None:
-        base_t = pyobj_creg.invite(piece.base)
-        assert isinstance(base_t, TRecord), f"Record base is not a record: {base_t}"
-    else:
-        base_t = None
-    field_dict = _field_dict_from_piece_list(piece.fields, pyobj_creg)
-    return TRecord(piece.module_name, piece.name, field_dict, base=base_t)
+    return _declared_from_piece(TRecord, piece, pyobj_creg)
 
 
 def exception_from_piece(piece, pyobj_creg):
-    if piece.base is not None:
-        base_t = pyobj_creg.invite(piece.base)
-        assert isinstance(base_t, TException), f"Exception base is not an exception: {base_t}"
-    else:
-        base_t = None
-    field_dict = _field_dict_from_piece_list(piece.fields, pyobj_creg)
-    return TException(piece.module_name, piece.name, field_dict, base=base_t)
+    return _declared_from_piece(TException, piece, pyobj_creg)
 
 
 _meta_type_list = [

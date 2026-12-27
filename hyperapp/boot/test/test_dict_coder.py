@@ -1,7 +1,6 @@
-import pytest
+from uuid import uuid4
 
 from hyperapp.boot.htypes import tString, tInt, TList, TRecord
-from hyperapp.boot.htypes.packet_coders import packet_coders
 from hyperapp.boot.dict_decoder import NamedPairsDictDecoder
 from hyperapp.boot.dict_encoder import NamedPairsDictEncoder
 
@@ -9,14 +8,14 @@ from hyperapp.boot.dict_encoder import NamedPairsDictEncoder
 def test_named_pair():
     encoder = NamedPairsDictEncoder()
     decoder = NamedPairsDictDecoder()
-    value_t = TRecord('sample', 'value', {
+    value_t = TRecord(str(uuid4()), 'value', {
         'an_int': tInt,
         })
-    field_t = TRecord('sample', 'field', {
+    field_t = TRecord(str(uuid4()), 'field', {
         'key': tString,
         'value': value_t,
         })
-    t = TRecord('sample', 'root', {
+    t = TRecord(str(uuid4()), 'root', {
         'fields': TList(field_t),
         })
     data = {
