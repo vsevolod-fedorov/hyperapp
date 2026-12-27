@@ -96,6 +96,9 @@ a bundle arriving after boot. Use the bundler's types-before-instances order
 before decoding the instance, even when the enclosing description arrives
 first. Reject an instance with a missing type at that capsule; do not buffer
 or reorder instances. Verify that previously validated types remain usable.
+In particular, rejecting a renamed exception with the same UUID must leave
+the original type's reverse piece and ref intact. Close the reverse-cache
+bug when this regression passes.
 
 Establish which declarations the boot has accepted and which are tentative
 for one compilation. Check tentative descriptions against accepted ones
@@ -126,8 +129,16 @@ Overlay the prepared YAML for tests only. Boot master, worker and test
 configurations without RC. Verify distinct dispatch for the two
 ``internal_error_result`` types and exact expected-type checks across boots.
 Distinct records, exceptions and their list and optional wrappers must
-reverse to their own pieces and refs in either order. Remove the reverse-cache
-bug entry when covered. Leave installation at the live paths to I4c.
+reverse to their own pieces and refs in either order. Leave installation
+at the live paths to I4c.
+
+Base follow-up after I3d — Worker startup (before I4c)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Fix the startup hang when a spawned interpreter exits before reading a
+large RC bundle. On Python 3.11 the parent can block in ``process.start()``
+before the worker sentinel is registered. Verify in a time-bounded subprocess
+that an early exit reports failure and that normal workers still start.
 
 Session I4a.1 — Workspace inputs and static identity allocation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -371,7 +382,8 @@ publication. Share instances within an attempt only. Exercise teardown on
 success, failure and retry.
 
 Reconcile ``bundler.tests`` separately with the single-root API and
-types-before-instances ordering. Remove the shadowed size-limit test.
+types-before-instances ordering. Remove the shadowed size-limit test
+and close the dynamic bundler test bug once the tests pass.
 Require ``rc.sh`` to exit zero with all bundler and pick_refs tests passing
 with one and four workers and no generated dyn files in bootstrap projects.
 

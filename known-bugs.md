@@ -3,20 +3,14 @@
 Bugs noticed while working on something else and left unfixed. Remove an entry once it is fixed.
 Bugs already marked with a TODO in the code are not listed here.
 
-## rc
-
-- **Duplicate import keys in workspace YAML silently select the last provider.**
-  `hyperapp/boot/resource/workspace.py:Workspace.from_yaml_file` uses `yaml.safe_load`,
-  which collapses `lib: left` followed by `lib: right` before workspace validation
-  can see the conflict. (Found 2026-12-17.)
-
 ## boot
 
-- **Equal types can lose their original wire description.** Animate
-  `exception_mt('left', 'Error', None, ())`, then the same definition in `right`.
-  The two types compare equal but reject each other's instances. `actor_to_piece`
-  on the first now returns the second description because the reverse cache
-  uses equality for hashable actors. (Reproduced 2026-12-20.)
+- **Conflicting declarations can overwrite a type's reverse mapping.**
+  With `boot_services().pyobj_creg`, animate `exception_mt('same', 'Error', None, ())`
+  then `exception_mt('same', 'Other', None, ())`. The second declaration is
+  accepted and `hyperapp/boot/cached_code_registry.py:actor_to_piece` returns
+  its description for the first type. Distinct IDs now reverse correctly.
+  (Reproduced 2026-12-27.)
 
 ## base
 

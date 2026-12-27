@@ -353,9 +353,9 @@ directory first within each search, then imported projects. Cover re-exports,
 forward bases and the two ``sample_2`` modules in ``resolve_mixed_imports``.
 Fields still use names known to the parser.
 
-For resource YAML, keep PyYAML's standard ``SafeLoader``. A repeated literal
-mapping key takes its last value, including in ``definitions``, ``aliases``
-and field mappings. Detecting repetitions before construction would require
+For workspace and resource YAML, keep PyYAML's standard ``SafeLoader``. A
+repeated literal mapping key takes its last value, including in ``imports``,
+``definitions``, ``aliases`` and field mappings. Detecting repetitions would require
 custom loading for little benefit. Validate the resulting mappings: an alias
 and a definition with the same name still collide, and distinct keys cannot
 hide conflicting declarations of one UUID or duplicate registrations in a layer.
