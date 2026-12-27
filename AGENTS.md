@@ -19,3 +19,16 @@
   but materially complicates the design, explain the trade-off, recommend
   an option, and ask the user before adding or omitting it.
 - Before finishing, review the changes for unnecessary complexity.
+
+## Planning
+
+- Be precise about required behavior, but leave implementation
+  freedom wherever the design permits it.
+- Specify objectives, constraints, dependencies and acceptance
+  criteria. Defer implementation details until the relevant stage
+  approaches.
+- Distinguish requirements from illustrative examples. Preserve
+  non-obvious regression cases and the rationale behind constraints.
+- Keep lasting decisions and invariants in design documents.
+  Keep migration plans focused on remaining work, ordering and
+  completion criteria.
