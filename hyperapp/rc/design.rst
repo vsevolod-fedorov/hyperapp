@@ -150,24 +150,21 @@ A module with no local tests gets only the types it uses at import time.
 Persistent type identity
 ++++++++++++++++++++++++
 
-**Through I3a:** handwritten declarations have inline UUIDs and ``.types``
+**I3b.1 integration tree:** handwritten declarations have inline UUIDs and ``.types``
 modules have matching identity sidecars. The first type YAML is staged in
-``bootstrap/`` at the repository root. The current loader still reads
-``.types`` and checks the spelling of supplied declaration UUIDs in resource
-YAML before the legacy codec discards them. Typed Mosaic entries and expected-type checks
-are in use; the UUID wire format, validation, allocation and emission are planned.
+``bootstrap/`` at the repository root. Boot services use UUID wire descriptions,
+typed Mosaic entries and exact expected-type checks. The resource codecs,
+``.types`` reader and compiler still produce module-based descriptions and
+cannot yet supply these boot services with project declarations.
 
-`The UUID constructors <../boot/htypes/declared.py>`_ are ready for direct use
-and registry tests. Each identity is a string: a declaration ID,
+`The UUID constructors <../boot/htypes/declared.py>`_ accept a string identity:
+a declaration ID,
 ``builtin:<symbol>`` or ``definition:<source ID>``. Generate UUIDs by default,
 but accept any nonempty string without a colon in the ``uuid`` field. Colons
 are reserved for internal identities. The constructors
-assume consistent declarations; they do not validate one
-declaration against another. Until the coordinated switch, boot still imports
-the module-based constructors. Both implementations share field handling
-and value templates. Python protocol declarations now call
-``builtin_record`` explicitly, so changing the factory and ``ref_t`` at the
-switch requires no inference from a module name.
+assume consistent declarations; they do not validate one declaration against
+another. The shared conflict checks below are pending I3b.2. Python protocol
+declarations use ``builtin_record`` or the specialized ``ref_t`` directly.
 
 Two teams can independently declare the same empty ``widget`` record and register different
 actors for it. Both actors must work in one system, in either layer order. Conversely, a type
@@ -237,7 +234,7 @@ Runtime types and values
   Derived records and exceptions do not redeclare inherited fields, so excluding the
   base's field names recovers the declared fields in order. Keep
   sorting independent of Python type objects. Python hashes are never persistent IDs.
-* The staged constructors compare each ancestor by type equality. Keep
+* The constructors compare each ancestor by type equality. Keep
   exact-type tests (``is_record`` and expected capsule types)
   distinct from accepting subclasses. Record tuples include ``_t`` and exception values
   compare their ``_t`` and fields, so equal values of unchanged copies can be dictionary
@@ -290,9 +287,11 @@ tuple by Python) and ``self`` (the initializer receiver).
 Serialization and caches
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Replace ``module_name`` with required ``uuid`` in ``record_mt`` and ``exception_mt``.
-Both descriptions contain ``uuid``, ``name``, ``base`` and ``fields``. The
-identity uses the existing string coders. Validate at source and animation boundaries. The UUID
+``record_mt`` and ``exception_mt`` contain ``uuid``, ``name``, ``base`` and
+``fields`` in that order. The required UUID uses the existing string coders.
+Animation calls ``validate_declared_identity`` before resolving base or field refs
+and passes the string unchanged to the constructor. Source declarations use
+the same validation, independent of schema conflict checks. The ID
 travels in the type description, once per description, not in every instance. CDR encodes
 the fields in order; ``make_capsule`` includes the type ref, and ``make_ref`` hashes the
 whole capsule. The bundler must send the descriptions needed to decode a value in a

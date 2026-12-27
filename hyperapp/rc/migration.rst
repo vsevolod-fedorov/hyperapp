@@ -1,7 +1,7 @@
 RC migration: markers, probes, constructors, services, fixtures and actors
 --------------------------------------------------------------------------
 
-**Next: I3b.1 — UUID wire round trips.** Complete persistent type identity
+**Review: I3b.1 — UUID wire round trips.** Complete persistent type identity
 before resuming service provider discovery in S5a.
 
 Work on ``master``. The `RC design <design.rst>`_ defines the contracts and
@@ -22,7 +22,7 @@ Completed foundation
 * I1–I2: handwritten UUIDs, seeded source sidecars, `staged bootstrap YAML
   <../../bootstrap/>`_, typed Mosaic entries and exact expected-type checks.
 * I3a reviewed: UUID constructors, builtin identities and private YAML
-  projections are ready. Live exports still use module-based types.
+  projections are ready.
 
 I3a baseline: 377 tests passed with
 ``./run_tests.sh -q --tb=short --show-capture=no hyperapp/boot hyperapp/base/test hyperapp/rc/test``.
@@ -58,27 +58,32 @@ Check the UUID-aware loader against the prepared YAML before extending RC.
 Use ``a43955d5b`` on ``backup/master-before-type-identity`` for test scenarios only.
 
 Use one integration working tree from I3b through I4c. The meta records,
-coders, loader and generated declarations must switch together. Run focused
-tests and review each checkpoint, carrying dependent changes forward
-uncommitted. Land independently runnable preparations separately. Commit
-the coordinated switch with all producers and bootstrap files in I4c after
-the full suites pass. Keep each committed checkout runnable without
-placeholder IDs or a legacy reader.
+coders, loader and generated declarations must work together before activation.
+I3b.1 is a committed integration checkpoint: boot services work in isolation,
+but project boot depends on the later producer changes. Run focused tests
+and review each checkpoint. Carry subsequent dependent changes forward
+uncommitted through I4c, then commit the producers and bootstrap files after
+the full suites pass. Do not introduce placeholder IDs or a legacy reader.
 
 Session I3b.1 — UUID wire round trips
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In the integration tree, switch the package exports, builtin factory and
-``ref_t`` to the I3a implementations together, retaining the shared value
-templates. Replace ``module_name`` in both meta records, animation and
-their direct tests. Use explicit UUIDs in these tests; migrate the YAML
-and compiler producers in I3c and I4 respectively.
+Package exports, builtin factory, ``ref_t`` and both meta records now use
+the UUID implementations.
+79 focused tests passed::
 
-Exercise ``test_meta.py``, CDR, dictionary coders and fresh-interpreter bundles.
-Check exact IDs for empty, nested and derived types. Require a UUID and
-reuse ``validate_declared_identity`` to reject reserved or malformed wire IDs
-and pass the validated string to the constructor.
-Neither Python class name may affect the wire or YAML.
+    ./run_tests.sh -q --tb=short --show-capture=no hyperapp/boot/htypes/test \
+        hyperapp/boot/test/test_{meta,dict_coder,visual_rep,expected_type,mosaic}.py \
+        hyperapp/boot/resource/test/test_definition_type.py \
+        hyperapp/boot/resource/test/test_resource_module_loader.py::{test_preserve_declaration_identity,test_invalid_declaration_identity}
+
+``test_meta.py`` checks required declaration IDs, exact identities for empty,
+nested and derived types, CDR and dictionary coders, and independence from
+both Python class names. Fresh interpreters receive CDR bundles assembled
+from Mosaic capsules using ``boot_services`` alone. Running the project
+bundler requires the YAML loader (I3c) and bootstrap overlay (I3d).
+Declaration conflicts and cache lifetimes await I3b.2; compiler producers
+and full-suite verification remain in I4.
 
 Session I3b.2 — Declaration validation and cache lifetime
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
