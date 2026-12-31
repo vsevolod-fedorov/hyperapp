@@ -41,6 +41,8 @@ def tested_modules(cfg_items):
     return active_modules, tested_recorders
 
 
+# Seed both instances before setup: an indirectly injected service can
+# request the context or collector while the subsystem is being built.
 @contextmanager
 def job_active(subsystem_factory, marker_registry, active_modules):
     with ProbeContext() as context:

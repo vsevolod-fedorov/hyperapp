@@ -71,6 +71,8 @@ class CtrCollector:
         except Exception as x:
             raise ConstructorCollectionError(f"Error collecting constructor: {x}") from x
 
+    # A later test failure doesn't evict a successfully imported module.
+    # Only its decorators can be replayed safely, never calls from that test.
     def declare(self, ctr, fn):
         try:
             name = self._provider(ctr, fn)

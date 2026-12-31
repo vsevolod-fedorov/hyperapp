@@ -10,11 +10,15 @@ from .code.path import Path
 
 class Constructor:
 
+    # The key distinguishes contributions within one provider, before
+    # output names exist. Include the kind if several kinds share a name.
     def __init__(self, path, key):
         _validate_identity(path, key)
         self.path = path
         self.key = key
 
+    # Decoding and reading the payload must be side-effect free: the
+    # master checks its round trip before deciding whether to accept it.
     @property
     def piece(self):
         raise NotImplementedError(self)
