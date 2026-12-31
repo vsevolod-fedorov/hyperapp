@@ -32,8 +32,11 @@
 
 ## Documentation
 
+- Before architectural changes, read `requirements.rst` and `design.rst`.
+  For RC work, also read `hyperapp/rc/migration.rst`.
 - Record only explicit user requirements and decisions the user has
-  accepted in `requirements.rst`.
+  accepted in `requirements.rst`. Existing code or documentation alone
+  does not make an implementation choice a requirement.
 - Give each independent requirement its own bullet. Keep its exceptions
   and consequences together. When editing, check nearby bullets for
   unrelated topics.
@@ -44,3 +47,9 @@
 - Document implementation assumptions in comments next to the code
   that relies on them.
 - Capture regression scenarios in tests.
+
+## Commits
+
+- Split completed work into dependency-ordered local commits, one
+  coherent change per commit. Keep its code, resources and tests together.
+- Verify each commit before review.
