@@ -15,7 +15,7 @@ def _module_graph(worker, extra_sources):
     compiler = worker.pyobj('rc:compile:compile.module')
     tree = {(f'{name}.dyn.py',): (PROGRAMS / f'{name}.dyn.py').read_bytes() for name in ['subject', 'checks']}
     tree.update(extra_sources)
-    modules = compiler._collect_modules({'sample': tree})
+    modules, _ = compiler._collect_modules({'sample': tree})
     targets = compiler.TargetSet({'sample': SimpleNamespace(imports={})}, modules, {})
     return SimpleNamespace(
         compiler=compiler, modules={module.path.path[-1]: module for module in modules}, targets=targets,
@@ -190,7 +190,7 @@ def test_failed_last_first_import_prevents_classification_and_replay(graph, work
 def project_graph(worker):
     compiler = worker.pyobj('rc:compile:compile.module')
     workspace = Workspace.from_yaml_file(PROGRAMS.parent / 'classification_projects' / 'workspace.yaml')
-    modules = compiler._collect_modules(workspace.load_file_tree())
+    modules, _ = compiler._collect_modules(workspace.load_file_tree())
     targets = compiler.TargetSet(workspace.projects, modules, {})
     compiler._create_targets(modules, targets, {})
     return SimpleNamespace(
@@ -291,7 +291,7 @@ def test_all_includes_empty_projects_and_owners_of_loaded_targets(worker):
     workspace = Workspace.from_yaml_file(PROGRAMS.parent / 'type_import_projects' / 'workspace.yaml')
     tree = workspace.load_file_tree()
     resources = compiler.load_resources(workspace.projects, tree).resources
-    modules = compiler._collect_modules(tree)
+    modules, _ = compiler._collect_modules(tree)
     manual = compiler.Module(compiler.ModuleType.MANUAL, compiler.Path('base', ('mark',)))
     modules.append(manual)
     resources['base', ('mark',), 'mark.module'] = worker.piece('base:mark:mark.module')

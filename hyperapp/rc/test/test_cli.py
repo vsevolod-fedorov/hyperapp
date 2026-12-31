@@ -57,11 +57,31 @@ def test_type_suffix_rejected_before_starting_workers(worker, tmp_path, caplog, 
 
 def test_failed_build_exits_nonzero_after_writing_available_resources(tmp_path):
     workspace = shutil.copytree(TEST_DIR / 'resources' / 'classification_projects', tmp_path / 'workspace')
+    orphan = b'# Automatically generated file. Do not edit.\ninvalid: ['
+    (workspace / 'library/old.resources.yaml').write_bytes(orphan)
+    (workspace / 'sample/old.resources.yaml').write_bytes(orphan)
     result = subprocess.run([
         sys.executable, '-m', 'hyperapp.boot.boot', str(HYPERAPP_DIR / 'projects.yaml'), 'rc:boot:boot.attr',
         str(workspace / 'workspace.yaml'), '--workers', '1',
         ], cwd=HYPERAPP_DIR.parent, capture_output=True, text=True)
     assert result.returncode == 1, (result.stderr, result.stdout[-2000:])
+    assert not (workspace / 'library/old.resources.yaml').exists()
+    assert (workspace / 'sample/old.resources.yaml').read_bytes() == orphan
     assert not (workspace / 'downstream/use.resources.yaml').exists()
     assert (workspace / 'library/subject.resources.yaml').read_bytes() == (
         workspace / 'library/subject.resources.expected.yaml').read_bytes()
+
+
+def test_remove_last_module(worker, tmp_path):
+    workspace = shutil.copytree(TEST_DIR / 'resources' / 'empty_module', tmp_path / 'workspace')
+    (workspace / 'a_module.dyn.py').unlink()
+    old = workspace / 'a_module.resources.yaml'
+    old.write_text('# Automatically generated file. Do not edit.')
+    manual = workspace / 'manual.resources.yaml'
+    manual.write_text('definitions: {}\n')
+    setup_system = worker.pyobj('base:system/system:system.module').setup_system
+    service_creg = setup_system([worker.piece('base:config:config'), worker.piece('rc:config:config')])
+    main = service_creg.animate(worker.piece('rc:main:main.service'))
+    assert main([str(workspace / 'workspace.yaml'), '--workers', '1']) == 0
+    assert not old.exists()
+    assert manual.read_text() == 'definitions: {}\n'

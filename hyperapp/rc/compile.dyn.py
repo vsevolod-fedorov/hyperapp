@@ -12,7 +12,7 @@ from .services import (
     )
 from .code.transport import LocalEndpoint
 from .code.path import Path
-from .code.module import GeneratedResourceReference, MissingModuleSource, ModuleType, Module
+from .code.module import GeneratedResourceReference, ModuleType, Module
 from .code.resource_output import build_resource_tree, is_generated, resource_file
 from .code.target_set import TargetSet
 from .code.target.import_target import ImportAliasTarget, ImportTarget, ProjectImportsTarget
@@ -33,6 +33,7 @@ RESULT_TIMEOUT_SEC = 10
 @dataclass
 class CompileResult:
     resource_tree: dict  # Generated files: project name -> file path tuple -> bytes.
+    removed_resources: set  # (project name, file path tuple) to remove after writing output.
     target_states: dict  # Target name -> TargetState.
     errors: dict  # Target name -> own error and any cycle diagnostics, separated by newlines.
     cycles: list  # Dependency cycles, as (target name list, first one repeated last; hint or None) tuples.
@@ -61,8 +62,8 @@ def compile_resources(
         worker_count,
         additional_worker_configs=(),
         ):
-    modules = _collect_modules(project_to_tree)
-    resources = _load_inputs(projects, project_to_tree, modules)
+    modules, orphans = _collect_modules(project_to_tree)
+    resources = _load_inputs(projects, project_to_tree, modules, orphans)
     effective_worker_config = worker_config
     if additional_worker_configs:
         # Later pieces override earlier ones through the same service config controllers as worker boot uses.
@@ -82,13 +83,14 @@ def compile_resources(
         log.info("workers are running: %s", workers.peers)
         result = _compile(
             transport, selectors, job_pool, resource_namer, dump_resource_module,
-            master_identity, workers, projects, modules, resources)
+            master_identity, workers, projects, modules, resources, orphans)
     log.info("workers are finished")
     return result
 
 
 def _collect_modules(project_to_tree):
     modules = []
+    orphans = set()
     for project, tree in project_to_tree.items():
         module_paths = set()
         for path in sorted(tree):
@@ -103,13 +105,13 @@ def _collect_modules(project_to_tree):
                 continue
             dyn_path = (*path[:-1], path[-1] + DYN_EXT)
             if dyn_path not in tree:
-                raise MissingModuleSource(
-                    f"Generated file {project}:{'/'.join(resources_path)} has no source {'/'.join(dyn_path)}")
+                orphans.add((project, resources_path))
+                continue
             modules.append(Module(ModuleType.DYNAMIC, Path(project, path), tree[dyn_path].decode()))
-    return modules
+    return modules, orphans
 
 
-def _load_inputs(projects, project_to_tree, modules):
+def _load_inputs(projects, project_to_tree, modules, orphans):
     # Track expected outputs even on a clean build. Removing previous outputs
     # before loading also keeps their bytes out of file and text resources.
     outputs = {
@@ -117,7 +119,7 @@ def _load_inputs(projects, project_to_tree, modules):
         for module in modules if module.type == ModuleType.DYNAMIC
         }
     inputs = {project: tree.copy() for project, tree in project_to_tree.items()}
-    for project, path in outputs:
+    for project, path in outputs | orphans:
         inputs[project].pop(path, None)
     try:
         loaded = load_resources(projects, inputs)
@@ -213,7 +215,7 @@ def _target_errors(targets, cycles):
 
 def _compile(
         transport, selectors, job_pool, resource_namer, dump_resource_module,
-        master_identity, workers, projects, modules, resources):
+        master_identity, workers, projects, modules, resources, orphans):
     targets = TargetSet(projects, modules, resources)
     _create_targets(modules, targets, resources)
     dynamic_count = sum(1 for m in modules if m.type == ModuleType.DYNAMIC)
@@ -221,12 +223,16 @@ def _compile(
     log.info("%d targets", len(targets))
     _run(transport, selectors, job_pool, master_identity, workers, targets, targets.all_tgt)
     resource_tree = build_resource_tree(resource_namer, dump_resource_module, projects, resources, targets.project_tgts)
+    # A project that lost its last module has no new files, just like a
+    # failed project. Only the final project state distinguishes them.
+    resolved = {tgt.project_name for tgt in targets.project_tgts if tgt.state == TargetState.RESOLVED}
     _log_targets(targets)
     target_states = {tgt.name: tgt.state for tgt in targets}
     cycles = [([tgt.name for tgt in cycle], _cycle_hint(cycle)) for cycle in targets.cycles]
     errors = _target_errors(targets, cycles)
     return CompileResult(
         resource_tree=resource_tree,
+        removed_resources={(project, path) for project, path in orphans if project in resolved},
         target_states=target_states,
         errors=errors,
         cycles=cycles,

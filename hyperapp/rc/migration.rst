@@ -141,7 +141,8 @@ Session I4a.1 — Workspace inputs and static identity allocation
 Move source reading and its tests to RC. Apply the `type module ownership
 rules <../../design.rst#type-module-compilation>`_ independently of traversal order.
 Recognize the exact generated header with LF, CRLF or end of file. Protect
-manual files, reject orphans and distinguish same-stem dyn and type sources.
+manual files, extend successful-project orphan cleanup to type output
+and distinguish same-stem dyn and type sources.
 Exclude previous output even from file and text lookups. Manual references
 may select current compiled types, never generated dyn definitions.
 
@@ -297,8 +298,9 @@ S5b — Project configuration and replacement
 Generate and activate project registrations in P2 order. Repeat P2 selection
 and isolation checks with generated configuration. Reserve compiler-owned
 output even on clean builds. Exclude stale output and reject manual references
-to generated configuration. Protect manual files and dyn sources, reject
-unrelated orphans and propagate failures through configuration-only references.
+to generated configuration. Protect manual files and dyn sources, distinguish
+project configuration from orphaned module output and propagate failures
+through configuration-only references.
 
 Removing the last contribution must clear stale registrations, including
 when a module becomes a test. Preserve previous output for failed projects.

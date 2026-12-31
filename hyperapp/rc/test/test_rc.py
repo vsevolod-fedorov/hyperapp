@@ -85,10 +85,13 @@ def _workspace(workspace_name, *, full_base=False):
 
 
 def _with_output(project_to_tree, result):
-    return {
+    updated = {
         project: {**tree, **result.resource_tree.get(project, {})}
         for project, tree in project_to_tree.items()
         }
+    for project, path in result.removed_resources:
+        del updated[project][path]
+    return updated
 
 
 def _load_resources(workspace, tree):
@@ -548,14 +551,25 @@ def test_empty_module():
     _compile_and_check('empty_module')
 
 
-def test_generated_resources_without_source():
+def test_renamed_module_replaces_orphaned_output():
     workspace = Workspace.from_yaml_file(RESOURCES_ROOT / 'empty_module' / 'workspace.yaml')
     tree = workspace.load_file_tree()
-    tree['sample']['old', 'a_module.resources.yaml'] = tree['sample']['a_module.resources.expected.yaml',]
+    old = ('old', 'a_module.resources.yaml')
+    tree['sample'][old] = b'# Automatically generated file. Do not edit.\r\ninvalid: ['
+    manual = ('manual.resources.yaml',)
+    tree['sample'][manual] = b'# Automatically generated file. Do not edit. Extra\ndefinitions: {}\n'
     compile_resources = boot(PROJECTS_PATH, 'rc_test:boot:boot.attr')
-    with pytest.raises(ValueError) as error:
-        compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
-    assert str(error.value) == 'Generated file sample:old/a_module.resources.yaml has no source old/a_module.dyn.py'
+    result = compile_resources(workspace.projects, tree, DEFAULT_WORKER_COUNT)
+    assert result.succeeded
+    assert result.removed_resources == {('sample', old)}
+    assert result.resource_tree == _expected_tree(tree)
+    updated = _with_output(tree, result)
+    assert updated['sample'][manual] == tree['sample'][manual]
+    _load_resources(workspace, updated)
+    rebuilt = compile_resources(workspace.projects, updated, DEFAULT_WORKER_COUNT)
+    assert rebuilt.succeeded
+    assert not rebuilt.removed_resources
+    assert rebuilt.resource_tree == result.resource_tree
 
 
 @pytest.mark.parametrize('worker_count', [1, 4])

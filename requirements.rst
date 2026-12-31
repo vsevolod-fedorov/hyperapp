@@ -57,7 +57,9 @@ Boot and RC: workspace and output
 * Generated resource files are outputs only. Match the entire first line
   ``# Automatically generated file. Do not edit.`` and ignore the old body
   even if malformed.
-* Diagnose orphaned output before workers start.
+* When a module is deleted or renamed, automatically remove its orphaned
+  generated resources only after its project builds successfully. Preserve
+  handwritten files and previous output of failed projects.
 * Reject manual references to generated dyn resources even on a clean
   build. References to compiled types use the current compilation.
 * Reserve the final ``.t`` suffix for type modules. Reject ``*.t.dyn.py``

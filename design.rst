@@ -326,6 +326,12 @@ output available even when equal pieces occur in several projects.
 Ignoring old output lets a repaired consumer rebuild even when a retained
 file refers to a provider's obsolete root.
 
+Exclude orphaned generated files from inputs just like other old output.
+``CompileResult.removed_resources`` lists their project and relative path
+only for projects that succeeded, including projects with no modules left.
+Apply removals after writing the new files. A failed consumer does not
+prevent cleanup in a successful project.
+
 Base and RC: object services
 ++++++++++++++++++++++++++++
 
@@ -360,8 +366,8 @@ while unfinished discovery could add a provider or make the name ambiguous.
 
 Job configuration and runtime output use the same completed contributions.
 Local probes must not wait on their own tests. A configuration-only file
-owned by RC is an explicit exception to the usual source requirement;
-it does not legitimize unrelated orphaned output.
+owned by RC belongs to the project, so lack of a matching module source
+does not make it an orphan.
 
 Bindings and lifetimes (planned)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

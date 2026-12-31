@@ -5,7 +5,8 @@ from pathlib import Path
 from hyperapp.boot.resource.resource_module import InvalidModuleName
 from hyperapp.boot.resource.workspace import Workspace, WorkspaceError
 
-from .code.module import GeneratedResourceReference, MissingModuleSource
+from .code.module import GeneratedResourceReference
+from .code.resource_output import is_generated
 from .code.source_path import pick_source_path_assoc
 
 log = logging.getLogger(__name__)
@@ -44,8 +45,14 @@ def main(
     try:
         workspace = Workspace.from_yaml_file(args.workspace)
         result = compile_resources(workspace.projects, workspace.load_file_tree(), args.workers)
-    except (WorkspaceError, InvalidModuleName, MissingModuleSource, GeneratedResourceReference) as x:
+    except (WorkspaceError, InvalidModuleName, GeneratedResourceReference) as x:
         log.error("%s", x)
         return 1
     _write_tree(workspace.projects, result.resource_tree)
+    for project, file_path in sorted(result.removed_resources):
+        path = workspace.projects[project].path.joinpath(*file_path)
+        # A manual replacement made while workers ran is no longer ours.
+        if path.exists() and is_generated(path.read_bytes()):
+            log.info("Remove %s", path)
+            path.unlink()
     return 0 if result.succeeded else 1

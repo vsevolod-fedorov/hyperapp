@@ -71,7 +71,7 @@ def values(worker, result):
 def make_master(worker, programs):
     compiler = worker.pyobj('rc:compile:compile.module')
     tree = {(f'{name}.dyn.py',): source(program).encode() for name, program in programs.items()}
-    modules = compiler._collect_modules({'sample': tree})
+    modules, _ = compiler._collect_modules({'sample': tree})
     modules.append(compiler.Module(compiler.ModuleType.MANUAL, compiler.Path('base', ('mark',))))
     resources = {('base', ('mark',), 'mark.module'): worker.piece('base:mark:mark.module')}
     targets = compiler.TargetSet({'sample': SimpleNamespace(imports={'base': 'base'})}, modules, resources)

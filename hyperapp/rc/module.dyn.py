@@ -1,10 +1,6 @@
 from enum import Enum, auto, unique
 
 
-class MissingModuleSource(ValueError):
-    pass
-
-
 class GeneratedResourceReference(ValueError):
     pass
 

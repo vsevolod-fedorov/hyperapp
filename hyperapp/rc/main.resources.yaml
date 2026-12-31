@@ -8,6 +8,7 @@ definitions:
       imports:
         pyobj:
           code.module: module:module.module
+          code.resource_output: resource_output:resource_output.module
           code.source_path: base:source_path:source_path.module
         raw: {}
 
