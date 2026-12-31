@@ -258,9 +258,10 @@ are broken, rebuild them from a working checkout.
 Base and RC: job isolation
 ++++++++++++++++++++++++++
 
-Marker registrations and boot services live for the worker. A job runs
-in a fresh subsystem built from the parent's configuration pieces, not
-its mutable service instances. Transport stays in the worker. Bind the
+The worker reuses marker registrations across jobs. It looks up templates
+by marker path, but resolves their dependencies in a fresh job subsystem
+built from the parent's configuration pieces, not its mutable service
+instances. Boot services and transport stay in the worker. Bind the
 probe context and collector before resolving marker dependencies so
 direct and indirect requests see the same job.
 

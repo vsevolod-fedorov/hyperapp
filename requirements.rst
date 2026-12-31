@@ -145,8 +145,8 @@ Base and RC: markers, probes and constructors
 * Activate only the selected recorded modules for a job. Use the exact
   dynamic Python module name for activation and project-aware ``Path``
   for ownership.
-* Keep marker lookup worker-scoped. Resolve marker dependencies, including
-  indirect services and registries, in a fresh job subsystem.
+* Isolate marker dependencies per job. Changes to services and registries,
+  including indirect dependencies, must not affect other jobs.
 * Preserve nested wrappers, bound receivers and descriptor semantics.
   Put method decorators outside probes.
 * Discover the real function's signature and execution mode, but execute
