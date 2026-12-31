@@ -1,14 +1,15 @@
-Resource compiler design
-------------------------
+Hyperapp design
+---------------
 
-`Requirements <requirements.rst>`_ records the user's decisions. This
-document explains how the compiler meets them. The contracts here guide
+The `requirements <requirements.rst>`_ record the user's decisions. This
+document explains how boot, base and the resource compiler (RC) work
+together. The contracts here guide
 changes across components; implementation choices can be revised without
-changing the requirements. The `migration plan <migration.rst>`_ tracks
+changing the requirements. The `RC migration plan <hyperapp/rc/migration.rst>`_ tracks
 what works today, open questions and verification.
 
-Work and ownership
-++++++++++++++++++
+RC: work and ownership
+++++++++++++++++++++++
 
 The master builds a graph of targets. Workers run import and test jobs;
 only the master applies their results to the graph. The graph and its
@@ -98,8 +99,8 @@ nearer module shadows a farther one even if the requested type is absent.
 ``.services`` names boot services, not application service registrations.
 Recording a service lookup does not depend on calling it.
 
-Resource names and references
-+++++++++++++++++++++++++++++
+Boot and RC: resource names and references
+++++++++++++++++++++++++++++++++++++++++++
 
 A qualified resource name is the global project, module path and local
 key. Resource references are relative to the defining module. The empty
@@ -120,13 +121,13 @@ forbidden manual reference could look like a missing resource on one build
 and resolve to stale data on the next. Include file and text lookups in
 this rule and diagnose the reference in the referrer's own namespace.
 
-`Equal roots <test/resources/equal_roots/>`_ illustrates why even a
+`Equal roots <hyperapp/rc/test/resources/equal_roots/>`_ illustrates why even a
 successful reload is insufficient evidence of correct provider selection.
 
-Persistent type identity
-++++++++++++++++++++++++
+Boot and RC: persistent type identity
++++++++++++++++++++++++++++++++++++++
 
-The `identity requirements <requirements.rst#persistent-type-identity>`_
+The `identity requirements <requirements.rst#boot-and-rc-persistent-type-identity>`_
 separate runtime equality from compilation policy. A location cannot
 identify a type after a move. Shape alone merges independent declarations;
 UUID alone merges incompatible descriptions, potentially redirecting an
@@ -145,8 +146,8 @@ uses the current workspace and sidecars, not the history of animated types.
 RC still checks each referenced declaration independently: a signature
 containing a field type's UUID cannot detect a change behind that UUID.
 
-Wire and runtime
-~~~~~~~~~~~~~~~~
+Boot and base: wire and runtime
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``record_mt`` and ``exception_mt`` carry ``uuid``, ``name``, ``base``
 and ordered ``fields``. Instances refer to the description instead of
@@ -167,8 +168,8 @@ equal classes from a different boot. A description can precede its own
 dependencies in a bundle. Resolve them before decoding an instance;
 fail at a missing dependency rather than reordering instances.
 
-Source identities
-~~~~~~~~~~~~~~~~~
+RC: source identities
+~~~~~~~~~~~~~~~~~~~~~
 
 ``widget.types`` and ``widget.dyn.py`` own separate resource locations.
 Their sidecars are ``widget.t.identities.yaml`` and
@@ -254,8 +255,8 @@ type output when changing bootstrap sources. A type-only build can do this
 without running unrelated dyn tests. If the running compiler's resources
 are broken, rebuild them from a working checkout.
 
-Job isolation
-+++++++++++++
+Base and RC: job isolation
+++++++++++++++++++++++++++
 
 Marker registrations and boot services live for the worker. A job runs
 in a fresh subsystem built from the parent's configuration pieces, not
@@ -299,8 +300,8 @@ and compare against both accepted and pending entries. On conflict report
 the original and rejecting targets. Keep the first accepted snapshot
 independently of subsequent use of the reconstructed object.
 
-Resource output
-+++++++++++++++
+RC: resource output
++++++++++++++++++++
 
 Collect explicit placements before following any references. Each
 successful module contributes itself and the roots of its accepted
@@ -324,8 +325,8 @@ output available even when equal pieces occur in several projects.
 Ignoring old output lets a repaired consumer rebuild even when a retained
 file refers to a provider's obsolete root.
 
-Object services
-+++++++++++++++
+Base and RC: object services
+++++++++++++++++++++++++++++
 
 ``@mark.service`` and ``@mark.service()`` on a synchronous zero-argument
 free function declare an object service at import. The function remains

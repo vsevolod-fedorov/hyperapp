@@ -1,14 +1,14 @@
-Resource compiler requirements
-------------------------------
+Hyperapp requirements
+---------------------
 
 These are explicit user decisions, including proposals the user accepted.
-They describe the intended compiler, not the status of its implementation.
+They cover boot, base and the resource compiler (RC).
 Change them only on user direction. See `design.rst <design.rst>`_ for
-derived contracts and rationale, and `migration.rst <migration.rst>`_ for
-the remaining work and its acceptance criteria.
+derived contracts and rationale, and the `RC migration plan
+<hyperapp/rc/migration.rst>`_ for remaining work and acceptance criteria.
 
-Build and ownership
-+++++++++++++++++++
+RC: build and ownership
++++++++++++++++++++++++
 
 * Keep the target scheduler, message-based jobs, import recording and
   runtime resource model. Use ``commands-1`` as a behavioral reference,
@@ -28,8 +28,8 @@ Build and ownership
   not suppress the tested project's output. Manual modules can be tested
   without generating or changing their resources.
 
-Imports and tests
-+++++++++++++++++
+RC: imports and tests
++++++++++++++++++++++
 
 * One importer cannot use both ``code`` and ``tested.code`` for the same
   module, even through different aliases. Declare tested modules on the
@@ -45,8 +45,8 @@ Imports and tests
   declaration without tests follows ordinary import discovery: resolve
   body-only dependencies at module scope or exercise them in local tests.
 
-Workspace and output
-++++++++++++++++++++
+Boot and RC: workspace and output
++++++++++++++++++++++++++++++++++
 
 * Reject reserved project names, conflicting aliases and aliases containing
   colons during workspace construction, before reading project files.
@@ -73,8 +73,8 @@ Workspace and output
   project. Report both pieces on a naming collision. Fail the owner and
   preserve independent successful output.
 
-Persistent type identity
-++++++++++++++++++++++++
+Boot and RC: persistent type identity
++++++++++++++++++++++++++++++++++++++
 
 * Independent authors need not coordinate names. Identically named and
   shaped records, exceptions and service types can be distinct. Moving,
@@ -92,6 +92,10 @@ Persistent type identity
   Preserve it exactly. Reserve ``builtin:`` and ``definition:`` for
   internal identities. Validate IDs when loading declarations. No
   compatibility with pre-UUID serialized data is required.
+
+Boot and base: runtime types and bundles
+++++++++++++++++++++++++++++++++++++++++
+
 * Give generated Python classes stable names across restarts: declared
   name plus an underscore and four hex digits from the identity hash.
   Builtins use their own names. Short-label collisions must be harmless.
@@ -103,8 +107,8 @@ Persistent type identity
   self-reference initialization. Check expected types on cached and
   uncached reads. The bundler supplies types before instances.
 
-Type sources and compilation
-++++++++++++++++++++++++++++
+RC: type sources and compilation
+++++++++++++++++++++++++++++++++
 
 * Authors put UUIDs directly in handwritten resource YAML. RC does not
   rewrite it. For compiled types and services use file-local sidecars,
@@ -121,8 +125,8 @@ Type sources and compilation
   own boot too. Commit the generated type YAML for ``base`` and ``rc``
   so a fresh checkout can start before the user runs RC.
 
-Markers, probes and constructors
-++++++++++++++++++++++++++++++++
+Base and RC: markers, probes and constructors
++++++++++++++++++++++++++++++++++++++++++++++
 
 * Outside active modules ``code.mark`` accepts arbitrary attribute chains,
   bare and parameterized decorators and returns the original callable.
@@ -154,8 +158,8 @@ Markers, probes and constructors
   reject a contradictory batch on the responsible target. Keep probes
   and constructor internals out of generated resources.
 
-Services, fixtures and actors
-+++++++++++++++++++++++++++++
+Base and RC: services, fixtures and actors
+++++++++++++++++++++++++++++++++++++++++++
 
 * Support service and actor markers, probes and constructors. A synchronous
   zero-argument object service can be declared and emitted without tests.

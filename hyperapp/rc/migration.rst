@@ -4,8 +4,8 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 **Next: I3b.2 — UUID and declaration equality.** Complete persistent type identity
 before resuming service provider discovery in S5a.
 
-Work on ``master``. Read the `user requirements <requirements.rst>`_ and
-`RC design <design.rst>`_ first. This plan orders the work and gives
+Work on ``master``. Read the `user requirements <../../requirements.rst>`_ and
+`Hyperapp design <../../design.rst>`_ first. This plan orders the work and gives
 acceptance criteria.
 Refine implementation and test choices as each stage approaches. Named
 workspaces illustrate regressions; preserve the behavior they exercise.
@@ -15,9 +15,9 @@ Completed foundation
 
 * S1–S3: job-scoped markers, generic probes, isolated job subsystems and
   constructor collection, replay and atomic acceptance on the master.
-* S4: project-owned `resource output <design.rst#resource-output>`_ with
+* S4: project-owned `resource output <../../design.rst#rc-resource-output>`_ with
   multiple roots, deterministic placement and recovery after failed builds.
-* Initial S5a: `object services <design.rst#object-services>`_ through runtime
+* Initial S5a: `object services <../../design.rst#base-and-rc-object-services>`_ through runtime
   invocation. Structured resource loading retains definition and reference
   provenance for provider discovery.
 * I1–I2: handwritten UUIDs, seeded source sidecars, `staged bootstrap YAML
@@ -42,7 +42,7 @@ Working rules
   cross-component contracts and non-obvious rationale in ``design.rst``,
   implementation assumptions next to the code, and regressions in tests.
   Record stage status, limitations and outstanding decisions here.
-* Apply the `verification requirements <requirements.rst#verification>`_
+* Apply the `verification requirements <../../requirements.rst#verification>`_
   at each stage as the corresponding features become available.
 * Compare services, fixtures and actors with ``commands-1`` (``132c95d88``).
   Initialization hooks, ``ctx_actor``, UI markers and the legacy ``System``,
@@ -51,7 +51,7 @@ Working rules
 Before provider discovery — Persistent type identity
 ++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-Follow `Persistent type identity <design.rst#persistent-type-identity>`_.
+Follow `Persistent type identity <../../design.rst#boot-and-rc-persistent-type-identity>`_.
 Check the UUID-aware loader against the prepared YAML before extending RC.
 Use ``a43955d5b`` on ``backup/master-before-type-identity`` for test scenarios only.
 
@@ -137,13 +137,13 @@ Session I4a.1 — Workspace inputs and static identity allocation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Move source reading and its tests to RC. Apply the `type module ownership
-rules <design.rst#type-module-compilation>`_ independently of traversal order.
+rules <../../design.rst#type-module-compilation>`_ independently of traversal order.
 Recognize the exact generated header with LF, CRLF or end of file. Protect
 manual files, reject orphans and distinguish same-stem dyn and type sources.
 Exclude previous output even from file and text lookups. Manual references
 may select current compiled types, never generated dyn definitions.
 
-Parse each ``.types`` once. Apply the `sidecar rules <design.rst#source-identities>`_
+Parse each ``.types`` once. Apply the `sidecar rules <../../design.rst#rc-source-identities>`_
 to local records and exceptions before resolving imports, bases or fields.
 Allocate missing IDs in memory, including across forward dependencies.
 Distinguish ambiguous additions from explicit new entries and unrelated
@@ -187,7 +187,7 @@ Base publication decisions on references actually emitted.
 Session I4b — Supply UUIDs to generated declarations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Apply the `generated identity rules <design.rst#generated-identities>`_ on
+Apply the `generated identity rules <../../design.rst#generated-identities>`_ on
 the master before constructing types, instances or refs. Fingerprinting and
 emission must agree on every accepted declaration, including shared children.
 Reject UUID conflicts with static or generated declarations before use.
@@ -255,7 +255,7 @@ type regeneration separately. Review the wire contract before provider selection
 S5a — Service provider targets
 ++++++++++++++++++++++++++++++
 
-Apply `Service provider targets <design.rst#service-provider-targets-planned>`_
+Apply `Service provider targets <../../design.rst#service-provider-targets-planned>`_
 during graph construction. Keep readiness separate from output publication.
 
 Session P1 — Create targets during discovery
