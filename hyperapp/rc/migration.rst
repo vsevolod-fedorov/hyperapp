@@ -34,6 +34,8 @@ and local fixtures in ``bundler.tests`` (S8b).
 Working rules
 +++++++++++++
 
+* During migration, preserve the current target scheduler, message-based
+  jobs, import recording and runtime resource model.
 * Split each implemented stage into coherent local commits, dependencies
   first, and verify each commit. Review each stage before advancing.
   Keep code with its resource registrations. Use additional worker

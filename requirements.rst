@@ -10,8 +10,6 @@ derived contracts and rationale, and the `RC migration plan
 RC: build and ownership
 +++++++++++++++++++++++
 
-* Keep the target scheduler, message-based jobs, import recording and
-  runtime resource model.
 * Use ``commands-1`` as a behavioral reference, not as an implementation
   to restore.
 * The default target is ``all``. It depends on every project, and each
