@@ -11,7 +11,8 @@ RC: build and ownership
 +++++++++++++++++++++++
 
 * Use ``commands-1`` as a behavioral reference, not as an implementation
-  to restore.
+  to restore. Ask the user for explicit confirmation before adopting
+  any new requirement or decision inferred from ``commands-1``.
 * The default target is ``all``. It depends on every project, and each
   project depends directly or indirectly on every target it owns. Any
   target failure fails ``all`` and the CLI build.
