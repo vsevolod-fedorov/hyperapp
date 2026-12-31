@@ -3,6 +3,11 @@
 ## Simplicity
 
 - Prefer the simplest implementation correct under reasonable assumptions.
+- When adding or implementing requirements or reviewing code, check
+  whether relaxing a requirement would significantly simplify the code.
+  If so, propose the specific change to the user and explain what would
+  become simpler and what behavior would be lost. Never relax a
+  requirement without the user's explicit confirmation.
 - Trust internal callers. Document non-obvious API contracts in comments
   above the narrowest applicable class, property, or method rather than
   enforcing them defensively. Validate at meaningful boundaries.
