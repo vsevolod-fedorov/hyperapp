@@ -4,8 +4,9 @@ RC migration: markers, probes, constructors, services, fixtures and actors
 **Next: I3b.2 — UUID and declaration equality.** Complete persistent type identity
 before resuming service provider discovery in S5a.
 
-Work on ``master``. The `RC design <design.rst>`_ defines the contracts and
-their rationale. This plan orders the work and gives acceptance criteria.
+Work on ``master``. Read the `user requirements <requirements.rst>`_ and
+`RC design <design.rst>`_ first. This plan orders the work and gives
+acceptance criteria.
 Refine implementation and test choices as each stage approaches. Named
 workspaces illustrate regressions; preserve the behavior they exercise.
 
@@ -35,19 +36,14 @@ Working rules
 
 * Split each implemented stage into coherent local commits, dependencies
   first, and verify each commit. Review each stage before advancing.
-  Record decisions, implemented behavior,
-  limitations and regression examples in ``design.rst``. Keep code with its
-  resource registrations. Use additional worker configurations for test markers.
-* Keep the scheduler and message jobs. Use semantic keys and provider Paths
-  for dependencies; only a target's owner constructs its display name.
-  Preserve project-local classification and publication. Foreign tests cannot
-  change a provider's output; a failed consumer cannot suppress it.
-* Keep service and actor policy out of generic probes. Reuse job isolation
-  and constructor collection. Cached wrappers must not retain job bindings.
-* Compare exact generated YAML and require byte-identical rebuilds with output
-  present. Reload separately with the runtime loader. Run stateful cases with
-  one and four workers. From S5a, invoke generated services and actors in a
-  fresh runtime without probes.
+  Keep code with its resource registrations. Use additional worker
+  configurations for test markers.
+* Record only explicit user decisions in ``requirements.rst``. Keep
+  cross-component contracts and non-obvious rationale in ``design.rst``,
+  implementation assumptions next to the code, and regressions in tests.
+  Record stage status, limitations and outstanding decisions here.
+* Apply the `verification requirements <requirements.rst#verification>`_
+  at each stage as the corresponding features become available.
 * Compare services, fixtures and actors with ``commands-1`` (``132c95d88``).
   Initialization hooks, ``ctx_actor``, UI markers and the legacy ``System``,
   ``SystemJob`` and cache infrastructure are outside this migration.
@@ -67,10 +63,13 @@ and review each checkpoint until the full suites can run at I4c.
 Do not introduce placeholder IDs or a legacy reader.
 
 Session I3b.1 — UUID wire round trips
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Package exports, builtin factory, ``ref_t`` and both meta records now use
-the UUID implementations.
+the UUID implementations. Equality still compares kind and ID only.
+The YAML codecs, type reader and generated service declarations still
+expect module-based descriptions. Until I3c the loader rejects even marked
+type output at the reserved location.
 79 focused tests passed::
 
     ./run_tests.sh -q --tb=short --show-capture=no hyperapp/boot/htypes/test \
@@ -418,4 +417,5 @@ declared types and bootstrap-registry restrictions with the reference.
 
 Run the full migration suites, including worker, rebuild and fresh-runtime
 checks. Reconcile ``design.rst`` with observed behavior, record compatibility
-gaps and remaining decisions, then remove this plan.
+gaps and remaining decisions, then remove this plan. Keep the requirements
+and design as separate documents.
