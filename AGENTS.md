@@ -29,6 +29,18 @@
   approaches.
 - Distinguish requirements from illustrative examples. Preserve
   non-obvious regression cases and the rationale behind constraints.
-- Keep lasting decisions and invariants in design documents.
-  Keep migration plans focused on remaining work, ordering and
-  completion criteria.
+
+## Documentation
+
+- Record only explicit user requirements and decisions the user has
+  accepted in `requirements.rst`.
+- Give each independent requirement its own bullet. Keep its exceptions
+  and consequences together. When editing, check nearby bullets for
+  unrelated topics.
+- Keep architectural contracts, invariants and non-obvious rationale
+  in `design.rst`.
+- Use `hyperapp/rc/migration.rst` for RC stages, progress, remaining
+  work, dependencies and acceptance criteria.
+- Document implementation assumptions in comments next to the code
+  that relies on them.
+- Capture regression scenarios in tests.
