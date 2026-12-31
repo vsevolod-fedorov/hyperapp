@@ -22,6 +22,8 @@ ResourceName = tuple[str, tuple[str, ...], str]  # Global project, module path, 
 @dataclass(frozen=True)
 class LoadedDefinition:
     value: object  # Decoded YAML value, with reference spellings still in its fields.
+    # Only references in the value, not its type header or source filenames.
+    # Keep distinct spellings even when aliases resolve to the same resource.
     references: dict[str, ResourceName]
 
 
@@ -29,6 +31,8 @@ class LoadedDefinition:
 class LoadedResources:
     resources: dict[ResourceName, object]
     sources: dict  # Piece -> (project name, path, source).
+    # Equal pieces can come from different definitions. Follow references
+    # by the defining resource's name, never by reversing sources.
     definitions: dict[ResourceName, LoadedDefinition]
 
 
