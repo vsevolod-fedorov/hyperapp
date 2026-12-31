@@ -161,9 +161,8 @@ cannot yet supply these boot services with project declarations.
 a declaration ID,
 ``builtin:<symbol>`` or ``definition:<source ID>``. Generate UUIDs by default,
 but accept any nonempty string without a colon in the ``uuid`` field. Colons
-are reserved for internal identities. The constructors
-assume consistent declarations; they do not validate one declaration against
-another. The shared conflict checks below are pending I3b.2. Python protocol
+are reserved for internal identities. I3b.1 still compares only kind and ID;
+I3b.2 adds the rest of the declaration to runtime equality. Python protocol
 declarations use ``builtin_record`` or the specialized ``ref_t`` directly.
 
 Two teams can independently declare the same empty ``widget`` record and register different
@@ -171,7 +170,7 @@ actors for it. Both actors must work in one system, in either layer order. Conve
 can move between directories or be copied to another project and still match the original.
 Neither the current location nor the contents of the declaration distinguish these cases.
 
-**One UUID denotes one immutable declaration.** This includes the kind (record or
+**RC requires one immutable declaration per UUID.** This includes the kind (record or
 exception), declared type name, base, and ordered field names and types.
 Developers must keep these intact. No type rename, field edit or change of ancestry is
 permitted under an existing UUID. Declare a new type with a new UUID instead.
@@ -180,11 +179,13 @@ the type. Moving a type to a differently named file with its identity entry is
 valid. Keep project, directory, module and alias names in resource lookup and
 diagnostics only. No pre-UUID wire compatibility is required.
 
-Reject a mismatch as soon as it is known, even if neither type is used or registered.
+RC rejects a mismatch even if neither type is used or registered.
 RC must identify a detected rename as an error, never silently allocate a replacement.
 Report the UUID, the original and conflicting names and locations when known, and
 what differs. Identical copies are valid. A different definition with that UUID is
-a fatal error, not another version that can coexist or be selected by layer order.
+a compilation error. At runtime the two descriptions denote different types.
+This lets a receiver handle independently compiled inputs without coordinating
+a global UUID registry or letting one description replace another.
 
 Why the runtime must change
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -205,31 +206,28 @@ name nor a central allocation service should be necessary.
 Runtime types and values
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-* Validate declarations before comparing values. Keep a UUID-to-declaration map per
-  boot, shared by resource loading and animation, and check RC's generated declarations
-  against the same inputs on the master. Compare resolved base and field identities,
-  including builtin symbols and list/optional nesting. Two different empty bases give
-  different ancestry even with the same flattened fields. Check each referenced
-  declaration in its own right. Reject a conflicting description before caching a
-  type, decoding its instances or publishing output. The bundler ensures that
-  all types needed to decode an instance are available before its capsule,
-  including base and field types. Process capsules in order. A description
-  can refer to another description later in the bundle; check what is known
-  on receipt and complete validation before use. Reject an instance missing
-  a required type rather than deferring it or reordering capsules.
-  Enable validation, UUID equality, hashing and ancestry checks with the wire
-  change. For example, ``job/import.types`` and ``job/test.types`` have identical
-  ``internal_error_result`` fields but must dispatch to different handlers from
-  the first boot.
-* One compiler boot can run ``compile_resources`` repeatedly. Check each run
-  against the boot's validated declarations, including those already in use by
-  cached actors. Keep tentative workspace declarations and allocations local to
-  that run. A rejected description must neither reserve its UUID nor leave a
-  reusable type, decoder or reverse mapping behind. A repaired build must work
-  in the same boot without clearing previously validated identities. Persisting
-  an independently validated sidecar on partial failure follows the rules below.
-* Once validated, the UUID suffices for equality and hashing of nominal types.
-  Treat field dictionaries passed to or returned by types as read-only after
+* Two records or exceptions are equal **only when both UUID and declaration
+  match**. Compare kind, declared name, resolved base and ordered pairs of
+  declared field names and resolved types. Apply the same rule recursively
+  through bases, fields, lists and options. Two empty bases can give different
+  ancestry despite identical flattened fields. A rename alone changes the
+  serialized description and must distinguish reverse-cache keys.
+* Neither part suffices alone. ``job/import.types`` and ``job/test.types``
+  have identical ``internal_error_result`` declarations except for UUID and
+  must dispatch separately. Conversely, two versions of ``item`` with one
+  UUID but different fields must coexist, even inside otherwise identical
+  ``box`` types. Equal types must hash alike. A hash can use just kind and
+  UUID: a collision still requires comparison of the declaration.
+* Boot checks the format of each ID but does not check uniqueness across
+  declarations. Keep normal lazy animation and process capsules in order.
+  The bundler supplies all dependencies before an instance, though a type
+  description can precede its base or field descriptions. Fail at an
+  instance with a missing type; do not reorder or buffer instances.
+* Keep the UUID consistency check in RC. Runtime caches distinguish changed
+  descriptions by equality, so a failed compile needs no cache rollback or
+  boot-wide reservation of UUIDs. A subsequent compile checks its own inputs
+  and persistent sidecars, not the history of types animated by the boot.
+* Treat field dictionaries passed to or returned by types as read-only after
   construction. The runtime relies on this convention rather than enforcing it.
   Derived records and exceptions do not redeclare inherited fields, so excluding the
   base's field names recovers the declared fields in order. Keep
@@ -275,8 +273,9 @@ their protocol symbols as explicit labels, bypassing hashing. YAML projections
 use the default rule, including the ``definition:`` prefix in the input.
 
 A short label can collide. Give ``__qualname__`` the full identity string after
-the declared name so distinct nominal types always have distinct qualified
-names. Never change a label based on which type loaded first. Show the full
+the declared name to distinguish different IDs even when short labels collide.
+Different schemas with the same name and UUID can share both Python labels.
+Never change a label based on which type loaded first. Show the full
 UUID in conflict diagnostics. Neither Python name participates in equality,
 dispatch, fingerprints, serialization, resource naming or output ordering.
 Create the value class when constructing the UUID type so concurrent users
@@ -299,13 +298,13 @@ fresh boot, without access to sidecars. Keep the existing ref algorithm.
 
 Keep the declared type name in the serialized description. An unchanged copy,
 directory move or module rename preserves the description and its ref, given
-the same encoding. A type rename under the original UUID must fail before
-there can be two valid descriptions.
+the same encoding. A type rename changes the description and ref. RC rejects
+the rename under the original UUID; boot can still read both descriptions.
 This removes the need to transport display names separately.
 
 * Dispatch and service instance reuse use semantic equality. ``setup_system`` must still
   isolate each subsystem. Do not change the generic service cache to Python identity.
-* ``CachedCodeRegistry`` indexes hashable actors by equality. For validated types,
+* ``CachedCodeRegistry`` indexes hashable actors by equality. For wire types,
   equal actors now have one wire description. Test that ``PyObjRegistry`` reverses
   them to that description, including list and optional wrappers. Keep forward reuse
   of an identical meta piece. Keep CDR decoders tied to the actual type they construct,
@@ -316,8 +315,6 @@ This removes the need to transport display names separately.
   empty tuples sent as lists of different element types. Using the type itself
   avoids looking up the ref of ``builtin_mt`` while finding its own entry.
   ``base/test/test_bundler.py`` checks both orders through a fresh receiver.
-  This still depends on type equality; the reverse-cache ambiguity for equal
-  types with different descriptions awaits the UUID switch.
 * ``Mosaic.resolve_ref`` checks the cached type. On a miss ``Web.summon_with_t``
   pulls from its sources and uses ``decode_capsule``, which checks the type
   before decoding. Both paths require exact type equality when an expectation
@@ -344,6 +341,12 @@ types. Keep these operations separate:
    indirect type headers. Neither a ``.t`` suffix nor a reverse lookup by
    piece identifies a declaration.
 3. Validate and fingerprint the resolved descriptions before workers or writes.
+   Group declarations by UUID for this compilation, not by runtime type.
+   Compare each resolved declaration with the first for its UUID, including
+   handwritten inputs and otherwise unused types. Check referenced declarations
+   independently: a field's UUID in a signature cannot reveal changes to its
+   target. Apply the same check to newly generated types against static inputs
+   and each other before accepting them on the master. Identical copies pass.
    Use the same definitions for the target graph and for emission. Keep the
    selected resource keys for references: even identical copies of one UUID
    may need different paths in different modules.
@@ -361,7 +364,7 @@ and a definition with the same name still collide, and distinct keys cannot
 hide conflicting declarations of one UUID or duplicate registrations in a layer.
 
 Keep a version-controlled sidecar per compiled module declaring types, keyed by local type resource
-key. A UUID alone detects conflicts between two available declarations but cannot
+key. Comparing declarations for a UUID detects conflicts across inputs but cannot
 detect an in-place edit after the original disappears. RC must also record a
 fingerprint of the declaration. Keep the original type name for explicit
 rename diagnostics. For example, ``widget.identities.yaml`` could contain
@@ -413,7 +416,7 @@ use the same declaration format, for example::
 
 The UUID-aware record and exception resource codecs read and write the UUID. Reject
 missing and malformed IDs. Preserve forward resolution and each definition's
-reference map. Check conflicting declarations across all inputs. Without a
+reference map. RC checks conflicting declarations across all inputs. Without a
 historical baseline a lone edited manual definition cannot be distinguished
 from its original; preserving the contract there is the author's responsibility.
 

@@ -1,7 +1,7 @@
 RC migration: markers, probes, constructors, services, fixtures and actors
 --------------------------------------------------------------------------
 
-**Review: I3b.1 — UUID wire round trips.** Complete persistent type identity
+**Next: I3b.2 — UUID and declaration equality.** Complete persistent type identity
 before resuming service provider discovery in S5a.
 
 Work on ``master``. The `RC design <design.rst>`_ defines the contracts and
@@ -33,7 +33,9 @@ and local fixtures in ``bundler.tests`` (S8b).
 Working rules
 +++++++++++++
 
-* Review each stage before advancing. Record decisions, implemented behavior,
+* Split each implemented stage into coherent local commits, dependencies
+  first, and verify each commit. Review each stage before advancing.
+  Record decisions, implemented behavior,
   limitations and regression examples in ``design.rst``. Keep code with its
   resource registrations. Use additional worker configurations for test markers.
 * Keep the scheduler and message jobs. Use semantic keys and provider Paths
@@ -61,9 +63,8 @@ Use one integration working tree from I3b through I4c. The meta records,
 coders, loader and generated declarations must work together before activation.
 I3b.1 is a committed integration checkpoint: boot services work in isolation,
 but project boot depends on the later producer changes. Run focused tests
-and review each checkpoint. Carry subsequent dependent changes forward
-uncommitted through I4c, then commit the producers and bootstrap files after
-the full suites pass. Do not introduce placeholder IDs or a legacy reader.
+and review each checkpoint until the full suites can run at I4c.
+Do not introduce placeholder IDs or a legacy reader.
 
 Session I3b.1 — UUID wire round trips
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -82,30 +83,23 @@ nested and derived types, CDR and dictionary coders, and independence from
 both Python class names. Fresh interpreters receive CDR bundles assembled
 from Mosaic capsules using ``boot_services`` alone. Running the project
 bundler requires the YAML loader (I3c) and bootstrap overlay (I3d).
-Declaration conflicts and cache lifetimes await I3b.2; compiler producers
-and full-suite verification remain in I4.
+Full runtime equality awaits I3b.2; compiler checks and full-suite
+verification remain in I4.
 
-Session I3b.2 — Declaration validation and cache lifetime
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Session I3b.2 — UUID and declaration equality
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Share validation across loading and animation within a boot. Reject conflicts
-before caching or use. Vary kind, name, base (even empty), field order, field
-names and types, including nested lists and options. Exercise both orders and
-a bundle arriving after boot. Use the bundler's types-before-instances order
-(``base/test/test_bundler.py``). Reject a conflicting base or field type
-before decoding the instance, even when the enclosing description arrives
-first. Reject an instance with a missing type at that capsule; do not buffer
-or reorder instances. Verify that previously validated types remain usable.
-In particular, rejecting a renamed exception with the same UUID must leave
-the original type's reverse piece and ref intact. Close the reverse-cache
-bug when this regression passes.
+Require both UUID and resolved declaration to match for runtime equality.
+Vary kind, name, base (even empty), field order, names and types, including
+nested lists and options. Verify equality across boots, ancestry, dictionary
+keys and dispatch. Identical copies still share a registry's type object.
 
-Establish which declarations the boot has accepted and which are tentative
-for one compilation. Check tentative descriptions against accepted ones
-before use. Test rejection followed by a corrected declaration in the same
-boot: the rejected description must neither reserve its UUID nor leave a
-reusable type, decoder or reverse mapping. Keep previously accepted declarations
-in force. I4a.2 repeats this through the compiler with a failed signature check.
+Exercise both orders and a bundle arriving after boot. Same-UUID variants
+must coexist and decode with their own types, even when only a referenced
+declaration differs. Keep the bundler's types-before-instances contract.
+Verify distinct reverse pieces and refs for two exceptions differing only
+in declared name, then close the reverse-cache bug. Leave UUID uniqueness
+to RC; no boot declaration registry or tentative cache scope.
 
 Session I3c — YAML-only runtime loader
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -118,9 +112,9 @@ Verify private projection identities, ref-to-string conversion and decoded
 reference maps without giving projections wire descriptions.
 
 Resolve forward aliases and re-exports. Reject alias/definition collisions
-after standard YAML decoding, missing required YAML, invalid IDs and
-conflicting declarations even when unused. Equal-shaped, same-named types
-with different UUIDs must remain distinct in either loading order.
+after standard YAML decoding, missing required YAML and invalid IDs.
+Load same-UUID variants and equal-shaped types with different UUIDs as
+distinct types in either order.
 
 Session I3d — Verify the staged bootstrap
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -169,13 +163,15 @@ assume a local resource key equals the declared type name.
 
 Fingerprint resolved declarations using the I1 encoding. Reject changed names
 or schemas without refreshing signatures, even with no other copy. Check
-conflicts across sidecars, retained entries, moves, copies and forks. Verify
+each UUID against all resolved static declarations, including unused
+handwritten inputs. Accept identical copies; reject differing meta types
+in either order with both locations. Cover retained entries, moves and forks. Verify
 all seeded signatures, including nested test workspaces, without sidecar edits.
 
 In one compiler boot, accept a valid build, reject a conflict and rebuild
 after repair. Include a new UUID whose first description fails its recorded
-signature. Require the same types and refs as a fresh boot while the original
-validated UUID remains protected.
+signature. Require the same types and refs as a fresh boot. Cached actors
+must neither mask a conflict nor cause rejection of a corrected input.
 
 Session I4a.3 — Sidecar persistence, type emission and publication
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
