@@ -165,10 +165,11 @@ Base and RC: services, fixtures and actors
   zero-argument object service can be declared and emitted without tests.
   Discover manual and compiled services through provider targets. Jobs
   must be able to use completed providers before files are written.
-* Reject duplicate registrations for the same type within a layer. Across
-  layers the last registration wins, including for identical copies of
-  the type. Independent types with the same name coexist by type and are
-  ambiguous by name. Job selection must agree with runtime selection.
+* Reject duplicate service registrations for the same service type within
+  one configuration layer. Across configuration layers, the last registration
+  for that service type wins, including for identical copies of the type.
+  Independent service types with the same name coexist and are ambiguous
+  by name. Job selection must agree with runtime selection.
 * Support local test fixtures and shared modules imported through
   ``fixtures`` by tests or other fixture modules. This incoming use
   determines the role. Mixing fixture and ordinary code use is an error.
