@@ -98,10 +98,11 @@ Boot and RC: persistent type identity
   Compare kind, declared name, base and ordered field names and types,
   recursively. Same UUID but different descriptions means different
   runtime types. Preserve equality, hashing and ancestry across boots.
-* **RC rejects different declarations sharing a UUID.** Identical copies
-  are valid. Diagnose detected renames, base changes and field edits;
-  never silently assign a replacement ID to hide them. Authors must keep
-  the name and structure intact for an existing UUID.
+* **A UUID identifies an immutable declaration.** Multiple copies of the
+  same declaration may share a UUID. Authors must use a new UUID when
+  changing a declaration. RC rejects conflicting declarations sharing a
+  UUID and reports any changes it detects rather than silently assigning
+  a replacement UUID.
 * Generate UUIDs, but accept any nonempty colon-free string in ``uuid``.
   Preserve it exactly. Reserve ``builtin:`` and ``definition:`` for
   internal identities. Validate IDs when loading declarations.
