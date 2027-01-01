@@ -83,7 +83,8 @@ Boot and RC: workspace and output
   traversal order or worker scheduling.
 * Every generated reference must resolve to the intended resource
   when loaded in the referring project's context.
-* Report both pieces on a naming collision. Fail the owner and preserve
+* If two distinct pieces receive the same name in one generated file,
+  report the name and both pieces. Fail the owning project and preserve
   independent successful output.
 
 Boot and RC: persistent type identity
