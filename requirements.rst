@@ -91,7 +91,7 @@ Boot and RC: persistent type identity
 +++++++++++++++++++++++++++++++++++++
 
 * Independent authors need not coordinate names. Identically named and
-  shaped records, exceptions and service types can be distinct.
+  shaped records and exceptions can be distinct.
 * Module names and locations are not part of the type. Moving, copying
   or renaming a module, even across projects, can preserve a type.
 * **Runtime equality requires both UUID and declaration to match.**
