@@ -77,7 +77,8 @@ Boot and RC: workspace and output
 * Preserve references to nested children and children shared by several
   roots.
 * Emit equal roots at every requested location.
-* Reuse the naming and dumping infrastructure and preserve manual names.
+* When referencing a handwritten resource, use its declared name rather
+  than deriving a new one.
 * Placement must be deterministic and references valid from each referring
   project.
 * Report both pieces on a naming collision. Fail the owner and preserve

@@ -308,6 +308,9 @@ Importers use ``CompiledModuleTarget.result`` directly as a
 ``python_module`` piece. For output, ``build_resource_roots()`` combines
 that piece with the roots supplied by the module's accepted constructors.
 
+RC reuses ``resource_namer`` to assign names and ``dump_resource_module``
+to serialize each output file.
+
 Collect explicit placements before following any references. A failing
 hook discards partial contributions. Reserve completed module locations
 even in a failed project: otherwise an importer might copy a module to
