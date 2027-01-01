@@ -79,8 +79,10 @@ Boot and RC: workspace and output
 * Emit equal roots at every requested location.
 * When referencing a handwritten resource, use its declared name rather
   than deriving a new one.
-* Placement must be deterministic and references valid from each referring
-  project.
+* Given the same inputs, resource placement must not depend on
+  traversal order or worker scheduling.
+* Every generated reference must resolve to the intended resource
+  when loaded in the referring project's context.
 * Report both pieces on a naming collision. Fail the owner and preserve
   independent successful output.
 
