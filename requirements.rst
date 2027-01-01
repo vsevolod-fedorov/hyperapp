@@ -103,9 +103,8 @@ Boot and RC: persistent type identity
   changing a declaration. RC rejects conflicting declarations sharing a
   UUID and reports any changes it detects rather than silently assigning
   a replacement UUID.
-* Generate UUIDs, but accept any nonempty colon-free string in ``uuid``.
-  Preserve it exactly. Reserve ``builtin:`` and ``definition:`` for
-  internal identities. Validate IDs when loading declarations.
+* Generate UUIDs for new declarations. Preserve supplied identities
+  exactly and validate them when loading declarations.
 * No compatibility with pre-UUID serialized data is required.
 
 Boot and base: runtime types and bundles
