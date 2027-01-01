@@ -45,7 +45,8 @@ RC: imports and tests
 * Import ``htypes`` at module scope. Looking up ``htypes.<module>.<type>``
   for the first time in a test is allowed.
 * Support boot service imports through ``.services``.
-* In tests put configuration before injected service arguments.
+* In service function signatures in tests, list configuration parameters
+  before injected service parameters.
 
 Boot and RC: workspace and output
 +++++++++++++++++++++++++++++++++
