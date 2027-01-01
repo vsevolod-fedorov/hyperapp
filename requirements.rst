@@ -39,8 +39,8 @@ RC: imports and tests
 * Discover code dependencies during import. A new code import discovered
   while running a test is an error; tell the user to move it to the module
   header.
-* A retry importing a local tested module must use it with its recorder
-  and markers active, just as a test job would.
+* On every import attempt, a test module must use each local tested
+  module with its recorder and markers active, just as a test job would.
 * Support project-qualified type imports.
 * Import ``htypes`` at module scope. Looking up ``htypes.<module>.<type>``
   for the first time in a test is allowed.

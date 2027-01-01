@@ -81,7 +81,7 @@ A test can exercise three kinds of module:
 * A foreign module is **complete**, as it would be for any other consumer.
 * A manual module is **loaded**, even for a test in its own project.
 
-These rules apply per tested module during both import retries and test
+These rules apply per tested module during every import attempt and test
 execution. Direct imports between modules tested together use the same
 recorded versions. An intervening untested module needs completed imports.
 If that leads back to a recorded module, report the dependency cycle;
