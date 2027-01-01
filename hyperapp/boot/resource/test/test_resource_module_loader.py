@@ -44,7 +44,7 @@ def test_preserve_declaration_identity():
 
 @pytest.mark.parametrize('uuid', [
     'builtin:ref',
-    'definition:150dda45-85b1-4bef-8b64-f40335e8dd14',
+    'resource_def:150dda45-85b1-4bef-8b64-f40335e8dd14',
     'other:widget',
     '""',
     'null',

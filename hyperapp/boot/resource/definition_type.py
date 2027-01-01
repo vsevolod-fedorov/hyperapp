@@ -4,7 +4,7 @@ from ..htypes.nominal import NominalType, ref_t
 
 # Project animated types locally: private YAML helpers must never enter
 # the declaration registry or acquire their own wire descriptions.
-def definition_type(source):
+def resource_definition_type(source):
     projected = {}
 
     def project(t):
@@ -19,7 +19,7 @@ def definition_type(source):
         if t not in projected:
             base = project(t.base) if t.base is not None else None
             fields = {name: project(field) for name, field in t.declared_fields.items()}
-            projected[t] = type(t)(f'definition:{t.identity}', f'{t.name}_def', fields, base)
+            projected[t] = type(t)(f'resource_def:{t.identity}', f'{t.name}_def', fields, base)
         return projected[t]
 
     return project(source)

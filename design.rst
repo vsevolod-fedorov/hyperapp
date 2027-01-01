@@ -157,9 +157,10 @@ Even the full name and ID need not distinguish different schemas.
 
 Boot starts with a fixed vocabulary of builtin types, including the meta
 types needed to describe other types. The pre-seeded ``builtin_mt`` ref
-breaks the dependency on its own encoding. A private YAML projection
-uses ``definition:<source ID>`` and substitutes strings for unresolved
-refs. It has no wire description and does not declare another user type.
+breaks the dependency on its own encoding. For unresolved YAML resources,
+Boot derives a temporary type with identity ``resource_def:<source ID>``
+and strings in place of refs. It has no wire description and does not
+declare another user type.
 
 Mosaic needs both the Python value class and the wire type: ``True`` and
 ``1`` compare equal, and the same empty tuple can represent lists of

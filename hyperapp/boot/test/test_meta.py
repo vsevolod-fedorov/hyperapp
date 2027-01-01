@@ -76,7 +76,7 @@ DERIVED = 'edb422aa-e43a-4a56-b726-1625d487bba8'
 
 @pytest.mark.parametrize('meta', [record_mt, exception_mt])
 @pytest.mark.parametrize('identity', [
-    '', 'builtin:ref', f'definition:{EMPTY}',
+    '', 'builtin:ref', f'resource_def:{EMPTY}',
     ])
 def test_invalid_identity(pyobj_creg, meta, identity):
     with pytest.raises(ValueError, match='Invalid declaration identity'):
