@@ -71,10 +71,12 @@ Boot and RC: workspace and output
   definitions)``. Retain the decoded definition before resolution and the
   qualified name selected for each original reference spelling in its own
   context. Equal pieces must not erase the selected provider.
-* Keep ``CompiledModuleTarget.result`` importable. After import and test
-  dependencies resolve, constructors can add roots alongside the module.
-  Emit unreferenced roots too. Support nested and shared children and
-  equal roots at different locations.
+* Once the module's import and test dependencies resolve, constructors
+  can request additional resources (roots) alongside the module.
+* Emit every requested root, even if nothing references it.
+* Preserve references to nested children and children shared by several
+  roots.
+* Emit equal roots at every requested location.
 * Reuse the naming and dumping infrastructure and preserve manual names.
 * Placement must be deterministic and references valid from each referring
   project.

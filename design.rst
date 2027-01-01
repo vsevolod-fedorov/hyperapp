@@ -304,11 +304,14 @@ independently of subsequent use of the reconstructed object.
 RC: resource output
 +++++++++++++++++++
 
-Collect explicit placements before following any references. Each
-successful module contributes itself and the roots of its accepted
-constructors. A failing hook discards partial contributions. Reserve
-completed module locations even in a failed project: otherwise an
-importer might copy a module to a file where its source does not exist.
+Importers use ``CompiledModuleTarget.result`` directly as a
+``python_module`` piece. For output, ``build_resource_roots()`` combines
+that piece with the roots supplied by the module's accepted constructors.
+
+Collect explicit placements before following any references. A failing
+hook discards partial contributions. Reserve completed module locations
+even in a failed project: otherwise an importer might copy a module to
+a file where its source does not exist.
 
 Explicit roots win locally and appear once per file. A constructor can
 supply a local name for a generated instance whose type has no naming
